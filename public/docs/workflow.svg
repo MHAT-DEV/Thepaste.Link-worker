@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 260" role="img" aria-labelledby="docs-workflow-title docs-workflow-desc">
+  <title id="docs-workflow-title">thePaste.link workspace workflow</title>
+  <desc id="docs-workflow-desc">A three-step flow: choose a tool, create content, then share the generated link.</desc>
+  <rect x="3" y="3" width="874" height="254" rx="18" fill="#EEF2EA" stroke="#13241D" stroke-width="4"/>
+  <g font-family="Anuphan, sans-serif" fill="#13241D">
+    <rect x="28" y="64" width="230" height="132" rx="12" fill="#D9F99D" stroke="#13241D" stroke-width="3"/>
+    <text x="143" y="102" text-anchor="middle" font-size="18" font-weight="700">1. Pick a tool</text>
+    <text x="143" y="132" text-anchor="middle" font-size="15">Short URL · Paste · Bio</text>
+    <text x="143" y="158" text-anchor="middle" font-size="14">Guest or Member workspace</text>
+    <path d="M270 130h52" stroke="#13241D" stroke-width="4" marker-end="url(#arrow)"/>
+    <rect x="334" y="64" width="230" height="132" rx="12" fill="#FDE68A" stroke="#13241D" stroke-width="3"/>
+    <text x="449" y="102" text-anchor="middle" font-size="18" font-weight="700">2. Create</text>
+    <text x="449" y="132" text-anchor="middle" font-size="15">Validate and save on the server</text>
+    <text x="449" y="158" text-anchor="middle" font-size="14">The form collapses on success</text>
+    <path d="M576 130h52" stroke="#13241D" stroke-width="4" marker-end="url(#arrow)"/>
+    <rect x="640" y="64" width="212" height="132" rx="12" fill="#FBCFE8" stroke="#13241D" stroke-width="3"/>
+    <text x="746" y="102" text-anchor="middle" font-size="18" font-weight="700">3. Share</text>
+    <text x="746" y="132" text-anchor="middle" font-size="15">Copy the generated link</text>
+    <text x="746" y="158" text-anchor="middle" font-size="14">or open a share destination</text>
+  </g>
+  <defs>
+    <marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto">
+      <path d="M0 0L10 5L0 10Z" fill="#13241D"/>
+    </marker>
+  </defs>
+</svg>

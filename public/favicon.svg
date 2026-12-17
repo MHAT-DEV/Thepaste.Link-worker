@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="thePaste.link">
+	<defs>
+		<linearGradient id="lum" x1="10" y1="8" x2="54" y2="56" gradientUnits="userSpaceOnUse">
+			<stop stop-color="#8B7CFF" />
+			<stop offset="0.55" stop-color="#6366F1" />
+			<stop offset="1" stop-color="#22D3EE" />
+		</linearGradient>
+	</defs>
+	<rect width="64" height="64" rx="15" fill="#0C0E1B" />
+	<rect x="13" y="19" width="24" height="32" rx="7" fill="url(#lum)" opacity="0.28" />
+	<rect x="23" y="12" width="28" height="34" rx="8" fill="#0C0E1B" stroke="url(#lum)" stroke-width="2.6" />
+	<path d="M31 22h12M31 29h12M31 36h7" stroke="url(#lum)" stroke-width="2.6" stroke-linecap="round" />
+	<circle cx="47" cy="48" r="7" fill="#67E8F9" />
+	<circle cx="47" cy="48" r="3" fill="#0C0E1B" />
+</svg>

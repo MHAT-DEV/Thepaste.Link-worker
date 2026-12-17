@@ -1,0 +1,65 @@
+/**
+ * For more details on how to configure Wrangler, refer to:
+ * https://developers.cloudflare.com/workers/wrangler/configuration/
+ *
+ * Routing is documented in docs/ROUTING.md. Keep run_worker_first in sync with
+ * the reserved SPA routes in src/shared/routing.ts.
+ */
+{
+	"$schema": "node_modules/wrangler/config-schema.json",
+	"name": "thepaste-worker",
+	"main": "worker/index.ts",
+	"compatibility_date": "2026-12-10",
+	"compatibility_flags": ["global_fetch_strictly_public"],
+	"assets": {
+		"binding": "ASSETS",
+		"not_found_handling": "single-page-application",
+		"run_worker_first": [
+			"/*",
+			"!/",
+			"!/assets/*",
+			"!/favicon.svg",
+			"!/theme-init.js",
+			"!/login",
+			"!/login/*",
+			"!/register",
+			"!/register/*",
+			"!/dashboard",
+			"!/dashboard/*",
+			"!/admin",
+			"!/admin/*",
+			"!/links",
+			"!/links/*",
+			"!/pastes",
+			"!/pastes/*",
+			"!/appeal",
+			"!/appeal/*",
+			"!/bio",
+			"!/bio/*",
+			"!/docs",
+			"!/docs/*",
+			"!/feedback",
+			"!/feedback/*",
+			"!/p/*",
+			"!/u/*"
+		]
+	},
+	"observability": {
+		"enabled": true
+	},
+	"upload_source_maps": true,
+	"d1_databases": [
+		{
+			"binding": "DB",
+			"database_name": "thepaste-db",
+			"database_id": "d5b151ae-d16d-4799-bac6-a17ad426ea1e",
+			"migrations_dir": "migrations"
+		}
+	],
+	"r2_buckets": [
+		{
+			"binding": "BUCKET",
+			"bucket_name": "thepaste-bucket"
+		}
+	]
+}

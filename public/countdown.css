@@ -1,0 +1,296 @@
+/* Standalone interstitial system for short-link countdown and password gates.
+   Mirrors the Lumen Glass tokens in src/styles/index.css:
+   paper, surface, ink, muted, line, brand, accent, danger, focus. */
+:root {
+	color-scheme: light;
+	--paper: #f5f6fc;
+	--surface: #ffffff;
+	--ink: #151827;
+	--muted: #4d5268;
+	--line: #dde1f0;
+	--line-strong: #b7bdd6;
+	--brand: #5749d6;
+	--brand-strong: #4536bd;
+	--on-brand: #ffffff;
+	--accent: #c9f3fb;
+	--on-accent: #043642;
+	--danger: #be123c;
+	--danger-soft: #ffe4e6;
+	--focus: #4f46e5;
+	--glass: rgb(255 255 255 / 0.78);
+	--glass-border: rgb(183 189 214 / 0.6);
+	--shadow-sheet: 0 2px 4px rgb(21 24 39 / 0.05), 0 32px 80px -30px rgb(21 24 39 / 0.4);
+	--shadow-control: 0 1px 2px rgb(21 24 39 / 0.08), 0 8px 20px -12px rgb(21 24 39 / 0.25);
+	--shadow-glow: 0 0 0 1px rgb(87 73 214 / 0.18), 0 18px 50px -18px rgb(87 73 214 / 0.45);
+	--radius-panel: 1.5rem;
+	--radius-card: 1rem;
+	--radius-control: 0.75rem;
+	--ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+	font-family: 'Anuphan', 'Noto Sans Thai', system-ui, -apple-system, 'Segoe UI', sans-serif;
+	background: var(--paper);
+	color: var(--ink);
+}
+
+:root[data-theme='dark'] {
+	color-scheme: dark;
+	--paper: #06070f;
+	--surface: #0c0e1b;
+	--ink: #f3f4fb;
+	--muted: #a7abc4;
+	--line: #20243c;
+	--line-strong: #343a5c;
+	--brand: #8b7cff;
+	--brand-strong: #a99bff;
+	--on-brand: #0a0817;
+	--accent: #67e8f9;
+	--on-accent: #04242b;
+	--danger: #fb7185;
+	--danger-soft: #2f111a;
+	--focus: #7dd3fc;
+	--glass: rgb(12 14 27 / 0.66);
+	--glass-border: rgb(52 58 92 / 0.6);
+	--shadow-sheet: 0 2px 6px rgb(0 0 0 / 0.35), 0 40px 100px -36px rgb(0 0 0 / 0.9);
+	--shadow-control: 0 1px 2px rgb(0 0 0 / 0.4), 0 8px 20px -12px rgb(0 0 0 / 0.7);
+	--shadow-glow: 0 0 0 1px rgb(139 124 255 / 0.28), 0 22px 60px -20px rgb(99 102 241 / 0.6);
+}
+
+@media (prefers-color-scheme: dark) {
+	:root:not([data-theme]) {
+		color-scheme: dark;
+		--paper: #06070f;
+		--surface: #0c0e1b;
+		--ink: #f3f4fb;
+		--muted: #a7abc4;
+		--line: #20243c;
+		--line-strong: #343a5c;
+		--brand: #8b7cff;
+		--brand-strong: #a99bff;
+		--on-brand: #0a0817;
+		--accent: #67e8f9;
+		--on-accent: #04242b;
+		--danger: #fb7185;
+		--danger-soft: #2f111a;
+		--focus: #7dd3fc;
+		--glass: rgb(12 14 27 / 0.66);
+		--glass-border: rgb(52 58 92 / 0.6);
+	}
+}
+
+* {
+	box-sizing: border-box;
+}
+
+body {
+	margin: 0;
+	min-height: 100dvh;
+	display: grid;
+	place-items: center;
+	padding: 1.5rem;
+	background-color: var(--paper);
+	background-image:
+		radial-gradient(circle at 18% 8%, color-mix(in srgb, #6366f1 18%, transparent), transparent 44%),
+		radial-gradient(circle at 88% 16%, color-mix(in srgb, #22d3ee 10%, transparent), transparent 38%),
+		radial-gradient(circle at 50% 100%, color-mix(in srgb, #8b7cff 14%, transparent), transparent 48%);
+}
+
+.countdown {
+	position: relative;
+	width: min(100%, 34rem);
+	overflow: hidden;
+	border: 1px solid var(--glass-border);
+	border-radius: var(--radius-panel);
+	background: var(--glass);
+	padding: 2.5rem 1.5rem 2rem;
+	text-align: center;
+	box-shadow:
+		var(--shadow-sheet),
+		inset 0 1px 0 rgb(255 255 255 / 0.08);
+	-webkit-backdrop-filter: blur(24px) saturate(150%);
+	backdrop-filter: blur(24px) saturate(150%);
+}
+
+/* One gradient hairline, the same signal as the application sheets. */
+.countdown::before {
+	content: '';
+	position: absolute;
+	inset-inline: 0;
+	top: 0;
+	height: 1px;
+	background: linear-gradient(90deg, transparent, var(--brand), transparent);
+}
+
+.countdown-eyebrow {
+	margin: 0 0 1rem;
+	font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+	font-size: 0.7rem;
+	font-weight: 600;
+	letter-spacing: 0.16em;
+	text-transform: uppercase;
+	color: var(--brand);
+	overflow-wrap: anywhere;
+}
+
+.countdown h1 {
+	margin: 0;
+	font-size: clamp(1.6rem, 5vw, 2.3rem);
+	font-weight: 600;
+	line-height: 1.12;
+	letter-spacing: -0.03em;
+	text-wrap: balance;
+}
+
+.countdown-count {
+	margin: 1.25rem 0;
+	font-size: 1.05rem;
+	line-height: 1.6;
+	color: var(--ink);
+}
+
+[data-countdown-seconds] {
+	display: inline-block;
+	min-width: 2ch;
+	font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+	font-size: 1.8em;
+	font-weight: 600;
+	font-variant-numeric: tabular-nums;
+	color: var(--brand);
+	vertical-align: baseline;
+}
+
+.countdown-action {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	min-height: 3rem;
+	width: 100%;
+	border: 0;
+	border-radius: 9999px;
+	background: var(--brand);
+	color: var(--on-brand);
+	padding: 0.75rem 1.25rem;
+	font-size: 1rem;
+	font-weight: 600;
+	text-decoration: none;
+	box-shadow: var(--shadow-control);
+	transition:
+		transform 160ms var(--ease-out),
+		box-shadow 160ms var(--ease-out),
+		background-color 160ms var(--ease-out);
+	cursor: pointer;
+}
+
+@media (hover: hover) and (pointer: fine) {
+	.countdown-action:hover {
+		background: var(--brand-strong);
+		transform: translateY(-1px);
+		box-shadow: var(--shadow-glow);
+	}
+}
+
+.countdown-action:active {
+	transform: scale(0.98);
+	box-shadow: none;
+}
+
+.countdown-action:focus-visible,
+.countdown-form input:focus-visible,
+.countdown-language a:focus-visible {
+	outline: 2px solid var(--focus);
+	outline-offset: 2px;
+}
+
+.countdown-hint {
+	margin: 1.25rem 0 0;
+	font-size: 0.875rem;
+	line-height: 1.7;
+	color: var(--muted);
+}
+
+.countdown-language {
+	margin-top: 1.5rem;
+	display: flex;
+	justify-content: center;
+	gap: 0.5rem;
+	font-size: 0.8125rem;
+}
+
+.countdown-language a {
+	border-radius: 9999px;
+	padding: 0.2rem 0.6rem;
+	color: var(--muted);
+	text-underline-offset: 3px;
+	transition: color 160ms var(--ease-out), background-color 160ms var(--ease-out);
+}
+
+.countdown-language a:hover {
+	background: color-mix(in srgb, var(--brand) 10%, transparent);
+	color: var(--ink);
+}
+
+.countdown-form {
+	margin-top: 1.5rem;
+	display: grid;
+	gap: 0.5rem;
+	text-align: left;
+}
+
+.countdown-form label {
+	font-weight: 600;
+}
+
+.countdown-form input {
+	min-height: 2.75rem;
+	border: 1px solid var(--line-strong);
+	border-radius: var(--radius-control);
+	background: var(--surface);
+	padding: 0.5rem 0.75rem;
+	font: inherit;
+	color: inherit;
+}
+
+.countdown-form input:focus-visible {
+	border-color: var(--brand);
+}
+
+.countdown-form .countdown-action {
+	margin-top: 0.25rem;
+}
+
+.countdown-error {
+	margin: 1rem 0 0;
+	border: 1px solid color-mix(in srgb, var(--danger) 35%, transparent);
+	border-left: 3px solid var(--danger);
+	border-radius: var(--radius-card);
+	background: var(--danger-soft);
+	padding: 0.65rem 0.85rem;
+	color: var(--ink);
+	font-weight: 500;
+	text-align: left;
+}
+
+@media (max-width: 480px) {
+	body {
+		padding: 1rem;
+	}
+	.countdown {
+		padding: 2.25rem 1.1rem 1.5rem;
+	}
+}
+
+@media (prefers-reduced-transparency: reduce) {
+	.countdown {
+		background: var(--surface);
+		-webkit-backdrop-filter: none;
+		backdrop-filter: none;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.countdown-action {
+		transition: none;
+	}
+	.countdown-action:hover,
+	.countdown-action:active {
+		transform: none;
+	}
+}
