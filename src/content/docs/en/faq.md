@@ -6,7 +6,7 @@ Yes. Guests can create short links, Unlisted text shares, and one Bio Page witho
 
 ### What is the difference between Guest and Member?
 
-Guests have lower limits and browser-cookie ownership: 5 short links per day, 32 KiB Unlisted text shares, and 1 Bio Page. Members sign in to an account, get 10 short links per day, 256 KiB text shares with Public, Unlisted, and Private visibility, and up to 5 Bio Pages. Members also use the Dashboard and claim guest Bio Pages explicitly.
+Guests have lower limits and browser-cookie ownership: 5 short links per day, 32 KiB Unlisted text shares, and 1 Bio Page. Members sign in to an account. Free Members get 10 short links per day, 256 KiB text shares with Public, Unlisted, and Private visibility, and up to 5 Bio Pages. Moderators get 20 links per day, 512 KiB text shares, and 10 Bio Pages. Administrators are unlimited for links and Bio Pages and can share up to the 1 MiB request cap. Members also use the Dashboard and can claim a guest Bio Page explicitly.
 
 ### Why can't I access the Dashboard?
 
@@ -20,11 +20,11 @@ Use the language and theme selectors in the header. Language supports English an
 
 ### How many Short URLs can I create?
 
-Guests can create 5 short links per day; members can create 10 per day. The quota resets at midnight Asia/Bangkok time and deleting a link does not restore today's quota.
+Guests can create 5 short links per day. Free Members get 10 per day, Moderators 20, and Administrators are unlimited. The quota resets at midnight Asia/Bangkok time and deleting a link does not restore today's quota.
 
 ### How many Bio Pages can I create?
 
-Guests can create 1 Bio Page. Members can create up to 5 Bio Pages, each with its own username, links, theme, avatar source, password, and publish state.
+Guests can create 1 Bio Page. Members can create 5 (FREE), 10 (MOD), or unlimited (ADMIN) Bio Pages, each with its own username, links, theme, avatar source, password, and publish state.
 
 ### Can I transfer a Guest Bio Page to my account?
 
@@ -41,6 +41,14 @@ The public `/u/:username` page returns a not-found state. The owner can still pr
 ### How do I delete my content?
 
 Open the matching manager: Short URLs, Text shares, or Bio Pages. Guests use the Management menu; members use the Dashboard. Select Delete and confirm. Deletion is immediate and cannot be undone. Deleting a short link does not restore today's quota.
+
+### Can I edit or delete a Short URL after creating it?
+
+Yes. Open the link manager, then edit the destination, pause or activate the link, change or remove its password, or delete it. Expiry is shown when set; the current manager has no full expiry editor. Deleting is immediate and does not restore today's quota.
+
+### How long does shared content remain?
+
+Short links and Bio Pages remain until you delete them. Text shares can be set to expire after 10 minutes, 1 hour, 1 day, 7 days, 30 days, a custom date up to 365 days, or never. Expired content stops opening immediately; expired short links are not deleted automatically. Private content stays owner-only for its whole lifetime.
 
 ## Links, passwords, and safety
 
@@ -59,3 +67,7 @@ Yes. Submit a service-user appeal at `/appeal/user`, submit a domain-owner appea
 ### How do password-protected links work?
 
 Owners can set an 8-128 character password on short links, text shares, and Bio Pages. Visitors must unlock the item with the password before content or redirect happens. A successful unlock grants item-scoped access for 30 minutes. Changing or removing the password invalidates previous unlocks, and the password is never included in share links.
+
+### How do I report a problem, request a feature, or contact the service?
+
+Use the Feedback Centre: open `/feedback/new`, choose Bug Report, Feature Request, Service Request, or General Feedback, and submit. Guests can submit without an account. Choose Public or Private visibility; public items appear on the feedback board. For enforcement or security-classification disputes, use the appeals pages instead. This release has no general email support address because no email provider is configured.

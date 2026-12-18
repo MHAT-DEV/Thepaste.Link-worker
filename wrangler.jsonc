@@ -24,6 +24,7 @@
 			"!/login/*",
 			"!/register",
 			"!/register/*",
+			"!/change-password",
 			"!/dashboard",
 			"!/dashboard/*",
 			"!/admin",

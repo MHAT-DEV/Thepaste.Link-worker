@@ -73,29 +73,32 @@ export function PlatformStats() {
 								key={card.key}
 								className="hover-lift flex flex-col gap-4 rounded-panel border border-line bg-surface/60 p-5 shadow-[var(--shadow-card)] backdrop-blur-sm"
 							>
-								<div className="flex items-center justify-between gap-3">
-									<span
-										className="flex size-10 items-center justify-center rounded-control border border-brand/20 bg-brand-soft text-brand"
-										aria-hidden="true"
-									>
-										<Icon className="size-5" strokeWidth={1.75} />
+								<dt className="flex flex-col gap-4 text-sm font-medium text-muted">
+									<span className="flex items-center justify-between gap-3">
+										<span
+											className="flex size-10 items-center justify-center rounded-control border border-brand/20 bg-brand-soft text-brand"
+											aria-hidden="true"
+										>
+											<Icon className="size-5" strokeWidth={1.75} />
+										</span>
+										<span
+											className="h-px w-10 bg-gradient-to-r from-brand to-accent"
+											aria-hidden="true"
+										/>
 									</span>
-									<span
-										className="h-px w-10 bg-gradient-to-r from-brand to-accent"
-										aria-hidden="true"
-									/>
-								</div>
-								<dt className="text-sm font-medium text-muted">
 									{t(`home.stats.cards.${card.key}`)}
 								</dt>
 								<dd className="text-4xl font-semibold tabular-nums tracking-[-0.04em] text-ink">
 									{state.status === 'ready' ? (
 										formatNumber(state.stats[card.key])
 									) : (
-										<span
-											className="inline-block h-9 w-20 animate-pulse rounded-pill bg-sunken align-middle motion-reduce:animate-none"
-											aria-label={t('home.stats.loading')}
-										/>
+										<>
+											<span className="sr-only">{t('home.stats.loading')}</span>
+											<span
+												className="inline-block h-9 w-20 animate-pulse rounded-pill bg-sunken align-middle motion-reduce:animate-none"
+												aria-hidden="true"
+											/>
+										</>
 									)}
 								</dd>
 							</div>

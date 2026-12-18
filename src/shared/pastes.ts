@@ -4,6 +4,9 @@
  * response shapes live here so validation, storage, and UI cannot drift apart.
  */
 
+import { APP_ORIGIN } from './app';
+import { scaleMemberLimit, type MemberTier } from './membership';
+
 export const PASTE_CONTENT_TYPES = ['plain', 'code', 'markdown'] as const;
 export type PasteContentType = (typeof PASTE_CONTENT_TYPES)[number];
 
@@ -221,8 +224,17 @@ export interface UpdatePasteInput {
 	clearPassword?: boolean;
 }
 
-export function getPasteLimitBytes(accountType: PasteAccountType): number {
-	return accountType === 'member' ? PASTE_LIMITS.memberBytes : PASTE_LIMITS.guestBytes;
+/**
+ * Maximum Text Sharing content size. Guests keep 32 KiB and Free Members keep
+ * 256 KiB. Moderators receive exactly 2x. Administrators are unlimited in
+ * quota terms but remain bounded by the JSON request-size safety limit.
+ */
+export function getPasteLimitBytes(
+	accountType: PasteAccountType,
+	membership: MemberTier = 'free',
+): number {
+	if (accountType === 'guest') return PASTE_LIMITS.guestBytes;
+	return scaleMemberLimit(PASTE_LIMITS.memberBytes, membership) ?? PASTE_MAX_JSON_BYTES;
 }
 
 export function getPastePublicPath(id: string): string {
@@ -230,7 +242,7 @@ export function getPastePublicPath(id: string): string {
 }
 
 /** Canonical public origin for share URLs. */
-export const PASTE_PUBLIC_ORIGIN = 'https://thepaste.link';
+export const PASTE_PUBLIC_ORIGIN = APP_ORIGIN;
 
 export function getPastePublicUrl(id: string): string {
 	return `${PASTE_PUBLIC_ORIGIN}${getPastePublicPath(id)}`;

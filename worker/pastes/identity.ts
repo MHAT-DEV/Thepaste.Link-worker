@@ -1,11 +1,17 @@
 import { API_ERROR_CODES } from '../../src/shared/api';
 import { AUTH_COOKIE_NAMES } from '../../src/shared/auth';
-import { GUEST_COOKIE_NAME, LINK_QUOTAS, isGuestToken } from '../../src/shared/links';
+import {
+	GUEST_COOKIE_NAME,
+	getMemberLinkDailyLimit,
+	LINK_QUOTAS,
+	isGuestToken,
+} from '../../src/shared/links';
 import { cookieHeaders, readCookie, serializeClearedSessionCookie } from '../auth/cookies';
 import { lookupSession } from '../auth/sessions';
 import { sha256Hex } from '../auth/tokens';
+import { deriveRequestSignals } from '../abuse/signals';
 import { ApiProblem } from '../http/problem';
-import type { LinkPrincipal } from '../links/identity';
+import type { LinkPrincipal, PrincipalOptions } from '../links/identity';
 
 /**
  * Resolves the existing member session or guest cookie without issuing a new
@@ -17,8 +23,9 @@ import type { LinkPrincipal } from '../links/identity';
 export async function resolveExistingPastePrincipal(
 	db: D1Database,
 	request: Request,
-	nowMs = Date.now(),
+	options: PrincipalOptions = {},
 ): Promise<LinkPrincipal | null> {
+	const nowMs = options.nowMs ?? Date.now();
 	const session = await lookupSession(db, request, nowMs);
 	if (session.status === 'disabled') {
 		throw new ApiProblem(403, API_ERROR_CODES.ACCOUNT_DISABLED, {
@@ -28,11 +35,14 @@ export async function resolveExistingPastePrincipal(
 	if (session.status === 'active') {
 		return {
 			accountType: 'member',
-			dailyLimit: LINK_QUOTAS.member.dailyLimit,
+			membership: session.user.membership,
+			dailyLimit: getMemberLinkDailyLimit(session.user.membership),
 			ownerType: 'member',
 			userId: session.user.id,
 			guestKeyHash: null,
 			quotaKey: `member:${session.user.id}`,
+			ipKey: null,
+			networkKey: null,
 			guestCookie: null,
 		};
 	}
@@ -40,13 +50,16 @@ export async function resolveExistingPastePrincipal(
 	const token = readCookie(request, GUEST_COOKIE_NAME);
 	if (token === null || !isGuestToken(token)) return null;
 	const guestKeyHash = await sha256Hex(token);
+	const signals = await deriveRequestSignals(request, options.env);
 	return {
 		accountType: 'guest',
+		membership: null,
 		dailyLimit: LINK_QUOTAS.guest.dailyLimit,
 		ownerType: 'guest',
 		userId: null,
 		guestKeyHash,
 		quotaKey: `guest:${guestKeyHash}`,
+		...signals,
 		guestCookie: null,
 	};
 }

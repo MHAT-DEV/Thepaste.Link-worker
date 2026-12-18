@@ -34,8 +34,8 @@ src/content/docs/
 | --- | --- |
 | `/docs` | Documentation home with hero search and category cards |
 | `/docs/getting-started` | Platform basics, accounts, guest/member differences, navigation, preferences |
-| `/docs/guides/:slug` | Step-by-step guides (`creating-a-short-link`, `creating-a-paste`, `creating-a-bio-page`) |
-| `/docs/features/:slug` | Feature reference (`short-url`, `pastebin`, `bio-pages`, `dashboard-management`) |
+| `/docs/guides/:slug` | Step-by-step guides (`creating-a-short-link`, `creating-a-text-share`, `creating-a-bio-page`) |
+| `/docs/features/:slug` | Feature reference (`short-url`, `text-sharing`, `bio-pages`, `dashboard-management`, `feedback`) |
 | `/docs/security` | Threat classification status, policies, reports, appeals, privacy |
 | `/docs/faq` | Searchable FAQ grouped by category |
 | `/docs/troubleshooting` | Common issues and fixes |
@@ -74,7 +74,7 @@ This document also covers the newer Feedback Centre and Smart Create Workspace a
 
 - Feedback content/data lives in D1 migration `0009_feedback_centre.sql`; APIs are implemented in `worker/feedback/*` and `worker/routes/feedback.ts`; UI pages are in `src/pages/feedback/` and `src/components/feedback/` with Thai/English strings in locale JSON.
 - Feedback references (`FB-…`) are public identifiers; internal IDs and owner hashes stay server-side. Public API projections exclude private submissions, contact email, evidence URLs, technical metadata, and submitter identity. Guest ownership uses the existing hashed guest cookie and member ownership uses the session; moderation fields are ignored on owner endpoints.
-- Reviewer endpoints require the existing `user_roles` reviewer/admin table assignment and CSRF on writes. No admin accounts are seeded and no reviewer web dashboard is included; the API is safe when no reviewer exists (ordinary users cannot self-approve).
+- Reviewer endpoints require the existing `user_roles` reviewer/admin table assignment and CSRF on writes. No admin accounts are seeded. Moderator and Administrator surfaces live inside the protected unified dashboard (`/dashboard/moderation`, `/dashboard/reports`, `/dashboard/system`, `/dashboard/system/users`, `/dashboard/system/audit`); several sections are marked unavailable.
 - The homepage runs the Smart Create Workspace with three tabs: Short URL, Text Sharing (legacy `/pastes` routes and APIs preserved internally), and Link-in-Bio. Tab preference uses `localStorage` key `thepaste:workspace-tab`; invalid values fall back to Short URL. Visited panels stay mounted so form input survives tab switching, while only the selected panel is visible.
 - Text Sharing format selection maps to existing `contentType`/`syntaxLanguage` storage so existing records/APIs remain compatible. Documentation articles live in Markdown under `src/content/docs/en` and `src/content/docs/th` and the article manifest is in `src/content/docs/manifest.ts`; FAQ content uses `##` categories and `###` questions.
 

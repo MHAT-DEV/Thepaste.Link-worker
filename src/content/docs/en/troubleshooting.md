@@ -16,11 +16,11 @@ Guest short links, text shares, and Bio Pages belong to the browser cookie that 
 
 ## Quota and validation errors
 
-- **Daily quota reached:** guests get 5 links per day and members get 10. Quota resets at midnight Asia/Bangkok. Deleting a link does not restore used quota.
+- **Daily quota reached:** guests get 5 links per day; Free Members 10, Moderators 20, Administrators unlimited. Quota resets at midnight Asia/Bangkok. Deleting a link does not restore used quota.
 - **Alias rejected:** use 3-32 lowercase letters, numbers, hyphens, or underscores. Reserved route names such as `docs`, `api`, `dashboard`, `appeal`, and `bio` cannot be aliases.
 - **Destination URL rejected:** only complete `http://` or `https://` addresses up to 2048 characters are accepted.
-- **Text share too large:** guests are limited to 32 KiB and members to 256 KiB per text share.
-- **Bio page limit reached:** delete a page before creating another. Guests can have 1; members can have 5.
+- **Text share too large:** guests are limited to 32 KiB. Members get 256 KiB (FREE), 512 KiB (MOD), or up to 1 MiB (ADMIN) per text share.
+- **Bio page limit reached:** delete a page before creating another. Guests can have 1; members can have 5 (FREE), 10 (MOD), or unlimited (ADMIN).
 
 ## Password and unlock problems
 

@@ -5,7 +5,7 @@ Phase 3 adds URL shortening for guests and signed-in members using the existing 
 ## Architecture
 
 - **Shared contract** (`src/shared/links.ts`): quota limits, Asia/Bangkok quota window, short-code alphabet/length, alias and destination validation, rate limits, cookie name, response types, and type guards.
-- **Reserved routes** (`src/shared/routing.ts`): root-level segments that may never be used as aliases/codes (`api`, `assets`, `login`, `register`, `dashboard`, `admin`, `p`, `u`, `links`, `message`, `random`, `test-bindings`). The same helper is used by validation and redirect routing.
+- **Reserved routes** (`src/shared/routing.ts`): root-level segments that may never be used as aliases/codes (`api`, `assets`, `login`, `register`, `change-password`, `dashboard`, `admin`, `links`, `pastes`, `appeal`, `bio`, `docs`, `feedback`, `p`, `u`, `message`, `random`, `test-bindings`). The same helper is used by validation and redirect routing.
 - **Guest/member identity** (`worker/links/identity.ts`): active session → member; otherwise a valid guest cookie → guest; otherwise a fresh guest token is issued.
 - **Code generation** (`worker/links/codes.ts`): 7-character lowercase base36 code generated with `crypto.getRandomValues` and rejection sampling to avoid modulo bias; generated-code collisions retry up to 8 times.
 - **Payload validation** (`worker/links/validation.ts`): strict JSON shape, http/https-only destination normalization, alias pattern/length/reserved checks, optional future expiry.
@@ -43,11 +43,13 @@ Additive only; `0001_foundation.sql` and `0002_auth.sql` are untouched.
 
 ## Daily quota
 
-- Configured centrally in `LINK_QUOTAS`: guests `5/day`, members `10/day`.
+- Configured centrally in `LINK_QUOTAS` plus the membership tier: guests `5/day`, Free Members `10/day`, Moderators `20/day`, Administrators unlimited.
 - Applies only to successful new creations; failed validation, alias collisions, edits, disables, and deletes never consume quota, and deletes never restore quota.
 - Quota day uses `Asia/Bangkok` (fixed UTC+7, no DST): resets at Thai midnight (`17:00:00Z`). Stored timestamps are UTC ISO strings; no server-local timezone is used.
+- The role is read from `user_roles` on every request. A promotion or demotion changes the cap immediately for the same account and preserves existing links and usage.
 - `GET /api/links/quota` returns:
-  `accountType`, `dailyLimit`, `used`, `remaining`, `quotaDate`, `resetAt`.
+  `accountType`, `membership`, `dailyLimit` (null when unlimited), `used`, `remaining` (null when unlimited), `unlimited`, `quotaDate`, `resetAt`.
+- API rate limits, abuse detection, and request-size limits remain active for every tier, including Administrators.
 - Over-limit creates return HTTP `429` with code `DAILY_QUOTA_EXCEEDED`, `Retry-After` header, and `params`: `accountType`, `dailyLimit`, `used`, `remaining` (0), `quotaDate`, `resetAt`, `retryAfter`.
 
 ### Atomic create/concurrency strategy
@@ -93,13 +95,13 @@ Ownership is enforced in SQL for both guest (`owner_type = 'guest' AND guest_key
 - URL validation accepts only complete `http:`/`https:` URLs, rejects `javascript:`, `data:`, `file:`, `ftp:`, `mailto:`, `blob:`, malformed/empty hosts, and caps destination length at 2048 chars.
 - Alias validation: 3–32 lowercase letters/digits/hyphen/underscore, must start/end alphanumeric, normalized lowercase, reserved-root rejection. Short-code namespace is unique via DB constraint.
 - Request body limit: 16 KiB for link JSON; JSON content type required; validation errors return stable codes only.
-- Fixed-window rate limits reuse `auth_rate_limits` through `enforceFixedWindowRateLimit`: create 120 / 15 min and mutate 300 / 15 min, keyed by principal quota key and a SHA-256 hash of `CF-Connecting-IP` (no raw IP stored for these counters).
+- Fixed-window rate limits reuse `auth_rate_limits` through `enforceFixedWindowRateLimit`: create 120 / 15 min and mutate 300 / 15 min, keyed by principal quota key and an HMAC of `CF-Connecting-IP` (no raw IP stored for these counters).
 - Error responses never include SQL, stack traces, guest hashes, session internals, or whether another owner's link exists.
 - Response headers use the existing strict CSP/security header profiles (`api`, `plain`, `redirect`).
 
 ## Frontend
 
-- **Thai-first default**: default UI language is `th`; browser language is not auto-selected on first visit. Saved preference (`localStorage` `thepaste:language` or authenticated `user_preferences.language`) is respected when present; English remains fully supported; `<html lang>` updates.
+- **Language**: Thai is the default/fallback. A saved manual preference wins; otherwise the first supported browser language is used (`th-TH` → `th`, `en-US` → `en`). English remains fully supported; `<html lang>` updates.
 - **Homepage shortener** (`ShortenForm`): destination URL, optional alias, client-side shared validation, loading/success/error states, copy-short-URL button, and quota indicator showing guest/member remaining/limit and reset time.
 - **Guest manager** (`/links`): shows links owned by the current browser guest (or member if signed in), with search, copy, edit destination, enable/disable, delete confirmation, click count, creation date, expiry, and quota. A notice explains guest links are browser-bound and are not merged on login/register.
 - **Member manager** (`/dashboard/links`, protected): same real API-backed management UI for the signed-in member; dashboard and header link to it.
@@ -117,7 +119,7 @@ Ownership is enforced in SQL for both guest (`owner_type = 'guest' AND guest_key
 - No expiry management UI beyond displaying expiry; the API supports creating/updating `expiresAt` with a future ISO timestamp. Expired links are not deleted automatically.
 - Click counts are best-effort increments on `GET /:code/go`; they are not unique visitors and may miss a click if the counter write fails. Reloads, tabs, and repeated Continue clicks all count.
 - Quota resets are calendar-day based on fixed UTC+7 (no DST in Thailand); there is no per-plan custom quota.
-- Rate limiting is a D1 fixed-window counter (best-effort under concurrent writes) and uses hashed IPs for link endpoints.
+- Rate limiting is a D1 fixed-window counter (best-effort under concurrent writes) and uses HMAC IPs for link endpoints.
 - List returns up to 100 links by default (max 200), no pagination UI yet; search is a simple case-insensitive substring match over code and destination.
 - No folders/team sharing/QR codes/advanced analytics, as scoped out for Phase 3.
 
@@ -125,5 +127,5 @@ Ownership is enforced in SQL for both guest (`owner_type = 'guest' AND guest_key
 
 - Short URL creation/update accepts optional `password` (8–128 chars) and update also accepts `clearPassword: true`. Only `passwordProtected: boolean` is exposed in link responses; hashes are never returned and stored PBKDF2 hashes use per-item salts.
 - Visitor flow: `GET /:code` returns an HTML password gate (`401`) until a valid item-scoped grant cookie exists; destination, countdown, and click counting stay hidden. `POST /:code/unlock` accepts the urlencoded form password, rate limits failed attempts (per IP+item and per item), and on success sets the 30-minute grant cookie and redirects `303` to `/:code`. `GET /:code/go` independently requires a valid, non-revoked, non-expired grant before redirecting; the countdown itself never increments clicks. `HEAD` keeps the same gate.
-- Changing or removing the password increments `password_version`, revokes all grants for that link, and leaves other links' grants untouched. Grant cookies are named per item (`tp_grant_short_link_<id>`), `HttpOnly; Secure; SameSite=Lax; Path=/`.
+- Changing or removing the password increments `password_version`, revokes all grants for that link, and leaves other links' grants untouched. Grant cookies are named per item (`tp_grant_<itemType>_<itemId>`), `HttpOnly; Secure; SameSite=Lax; Path=/`.
 - The link manager edit form can set/change/remove a password and shows a password badge; the homepage shortener has an optional password field. Existing creation quotas, expiry, status, and click semantics are unchanged.

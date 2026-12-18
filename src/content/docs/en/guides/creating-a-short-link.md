@@ -3,7 +3,7 @@
 Short URLs are available to guests and members from the home workspace **Short URL** tab.
 
 - Guests can create **5 short links per day**.
-- Members can create **10 short links per day**.
+- Members can create **10 per day (FREE)**, **20 per day (MOD)**, or unlimited links (**ADMIN**).
 - The daily quota resets at midnight **Asia/Bangkok** time.
 - Deleting a link does not restore today's quota.
 

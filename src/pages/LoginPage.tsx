@@ -16,7 +16,7 @@ import { API_ERROR_CODES, type ApiErrorParams, type ValidationIssue } from '../s
 
 export function LoginPage() {
 	const { t } = useTranslation();
-	const { status, signIn } = useAuth();
+	const { status, user, signIn } = useAuth();
 	const navigate = useNavigate();
 	const location = useLocation();
 	const [identifier, setIdentifier] = useState('');
@@ -37,8 +37,14 @@ export function LoginPage() {
 			? translateApiError(t, API_ERROR_CODES.VALIDATION_FAILED)
 			: null;
 
+	const destination = getSafeDashboardRedirect(location.state);
+	const passwordChanged =
+		typeof location.state === 'object' &&
+		location.state !== null &&
+		(location.state as { passwordChanged?: unknown }).passwordChanged === true;
+
 	if (status === 'authenticated') {
-		return <Navigate to={getSafeDashboardRedirect(location.state)} replace />;
+		return <Navigate to={user?.mustChangePassword ? '/change-password' : destination} replace />;
 	}
 
 	const clearErrorsFor = (path: string) => {
@@ -55,8 +61,11 @@ export function LoginPage() {
 
 		setSubmitting(true);
 		try {
-			await signIn({ identifier: identifier.trim(), password });
-			navigate(getSafeDashboardRedirect(location.state), { replace: true });
+			const session = await signIn({ identifier: identifier.trim(), password });
+			navigate(
+				session.user.mustChangePassword ? '/change-password' : destination,
+				{ replace: true },
+			);
 		} catch (error) {
 			const apiError = normalizeApiError(error);
 			if (
@@ -93,6 +102,9 @@ export function LoginPage() {
 				onSubmit={(event) => void handleSubmit(event)}
 				className="mt-5 space-y-5"
 			>
+				{passwordChanged ? (
+					<FormBanner tone="success">{t('passwordChange.signInAgain')}</FormBanner>
+				) : null}
 				{formErrorText ? <FormBanner tone="error">{formErrorText}</FormBanner> : null}
 				<AuthField
 					id="login-identifier"

@@ -26,19 +26,21 @@ Members can change their password from **Dashboard → Settings**. Changing it s
 
 | Capability | Guest | Member |
 | --- | --- | --- |
-| Short URLs | 5 per day | 10 per day |
-| Text shares | 32 KiB each, Unlisted only | 256 KiB each, Public / Unlisted / Private |
-| Bio Pages | 1 profile | 5 profiles |
+| Short URLs | 5 per day | FREE 10 · MOD 20 · ADMIN unlimited per day |
+| Text shares | 32 KiB each, Unlisted only | FREE 256 KiB · MOD 512 KiB · ADMIN up to 1 MiB, Public / Unlisted / Private |
+| Bio Pages | 1 profile | FREE 5 · MOD 10 · ADMIN unlimited |
 | Management location | Management menu at `/links`, `/pastes`, `/bio/manage` | Dashboard at `/dashboard/*` |
 | Ownership key | Browser cookie | Account session |
 | Theme and language | Local browser storage | Local storage plus account sync |
 
 Guest content belongs to the browser cookie that created it. Clearing cookies or switching browsers can hide guest links, text shares, and Bio pages permanently. Signing in does not move guest content automatically.
 
+Member limits depend on the server-assigned tier: **FREE**, **MOD** (Moderator), or **ADMIN** (Administrator). There is no self-service upgrade or paid plan in this release.
+
 ## Dashboard and Management navigation
 
 - **Guests** see a top-level **Management** menu with **Short URL Management**, **Text Sharing Management**, and **Bio Page Management**.
-- **Members** see a **Dashboard** link instead. The Dashboard contains Overview, Short URLs, Text shares, Link-in-Bio, and Settings.
+- **Members** see a **Dashboard** link instead. The Dashboard contains Overview, Short URLs, Text shares, Link-in-Bio, Usage, Settings, Security, and Feedback. Moderators and Administrators also see permission-gated Moderation, Reports, and System sections.
 - Dashboard routes are protected. Opening `/dashboard` while signed out sends you to the login flow; guests cannot use Dashboard features.
 
 ## Language and theme

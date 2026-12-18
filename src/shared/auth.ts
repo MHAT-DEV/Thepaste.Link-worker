@@ -3,6 +3,8 @@
  * Keep cookie names, input rules, and response shapes in one place.
  */
 
+import { isMemberTier, type MemberTier } from './membership';
+
 export const AUTH_COOKIE_NAMES = {
 	session: '__Host-thepaste_session',
 	csrf: '__Host-thepaste_csrf',
@@ -43,6 +45,10 @@ export interface AuthUser {
 	status: UserStatus;
 	emailVerifiedAt: string | null;
 	passwordChangedAt: string | null;
+	/** True while an administrator must replace an initial password. */
+	mustChangePassword: boolean;
+	/** Current membership tier, always derived server-side from user_roles. */
+	membership: MemberTier;
 	createdAt: string;
 }
 
@@ -50,6 +56,18 @@ export interface AuthSessionData {
 	user: AuthUser;
 	expiresAt: string;
 }
+
+/** Explicit anonymous state for `GET /api/auth/me`; not an authentication error. */
+export interface AuthAnonymousData {
+	authenticated: false;
+	user: null;
+}
+
+export interface AuthMeSessionData extends AuthSessionData {
+	authenticated: true;
+}
+
+export type AuthMeData = AuthMeSessionData | AuthAnonymousData;
 
 export interface AuthLogoutData {
 	loggedOut: true;
@@ -113,6 +131,8 @@ export function isAuthUser(value: unknown): value is AuthUser {
 		(USER_STATUSES as readonly string[]).includes(record.status) &&
 		(record.emailVerifiedAt === null || typeof record.emailVerifiedAt === 'string') &&
 		(record.passwordChangedAt === null || typeof record.passwordChangedAt === 'string') &&
+		typeof record.mustChangePassword === 'boolean' &&
+		isMemberTier(record.membership) &&
 		typeof record.createdAt === 'string'
 	);
 }
@@ -121,4 +141,17 @@ export function isAuthSessionData(value: unknown): value is AuthSessionData {
 	if (typeof value !== 'object' || value === null || Array.isArray(value)) return false;
 	const record = value as Record<string, unknown>;
 	return isAuthUser(record.user) && typeof record.expiresAt === 'string';
+}
+
+export function isAuthAnonymousData(value: unknown): value is AuthAnonymousData {
+	if (typeof value !== 'object' || value === null || Array.isArray(value)) return false;
+	const record = value as Record<string, unknown>;
+	return record.authenticated === false && record.user === null;
+}
+
+export function isAuthMeData(value: unknown): value is AuthMeData {
+	if (typeof value !== 'object' || value === null || Array.isArray(value)) return false;
+	const record = value as Record<string, unknown>;
+	if (record.authenticated === false) return isAuthAnonymousData(value);
+	return record.authenticated === true && isAuthSessionData(value);
 }

@@ -23,11 +23,11 @@ export interface FeedbackViewer {
 export async function resolveFeedbackActor(
 	db: D1Database,
 	request: Request,
-	options: { mintGuest: boolean; nowMs?: number },
+	options: { mintGuest: boolean; nowMs?: number; env?: Env },
 ): Promise<FeedbackActor | null> {
 	const principal = options.mintGuest
-		? await resolveLinkPrincipal(db, request, options.nowMs)
-		: await resolveExistingPastePrincipal(db, request, options.nowMs);
+		? await resolveLinkPrincipal(db, request, { nowMs: options.nowMs, env: options.env })
+		: await resolveExistingPastePrincipal(db, request, { nowMs: options.nowMs });
 	if (!principal) return null;
 	let reviewerRole: ReviewerRole | null = null;
 	if (principal.accountType === 'member' && principal.userId) {

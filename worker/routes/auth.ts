@@ -1,6 +1,8 @@
 import {
 	AUTH_COOKIE_NAMES,
+	type AuthAnonymousData,
 	type AuthLogoutData,
+	type AuthMeSessionData,
 	type AuthPasswordChangeData,
 	type AuthSessionData,
 } from '../../src/shared/auth';
@@ -29,6 +31,7 @@ import {
 import {
 	createSession,
 	lookupSession,
+	revokeAllSessions,
 	revokeOtherSessions,
 	revokeSessionByRequest,
 } from '../auth/sessions';
@@ -42,6 +45,7 @@ import {
 	updateLastLogin,
 	updateUserPassword,
 } from '../auth/users';
+import { findMembershipForUser } from '../auth/roles';
 import {
 	parseLoginPayload,
 	parsePasswordChangePayload,
@@ -52,6 +56,7 @@ import {
 	handleGetAccountAvatar,
 	handleUploadAccountAvatar,
 } from '../account/avatar';
+import { recordSecurityAuditEvent } from '../admin/audit';
 
 /**
  * Valid PBKDF2 hash used only to equalize work when a login identifier does
@@ -134,7 +139,10 @@ async function handleLogin(request: Request, env: Env, requestId: string): Promi
 
 	const session = await createSession(env.DB, row.id);
 	const csrf = createFreshCsrfToken();
-	const data: AuthSessionData = { user: toAuthUser(row), expiresAt: session.expiresAt };
+	const data: AuthSessionData = {
+		user: toAuthUser(row, await findMembershipForUser(env.DB, row.id)),
+		expiresAt: session.expiresAt,
+	};
 	return successResponse(data, requestId, {
 		headers: cookieHeaders([serializeSessionCookie(session.token), csrf.cookie]),
 	});
@@ -152,24 +160,33 @@ async function handleLogout(request: Request, env: Env, requestId: string): Prom
 }
 
 async function handleMe(request: Request, env: Env, requestId: string): Promise<Response> {
+	const hasSessionCookie = readCookie(request, AUTH_COOKIE_NAMES.session) !== null;
 	const lookup = await lookupSession(env.DB, request);
 	const csrf = ensureCsrfToken(request);
 
 	if (lookup.status === 'active') {
 		const cookies: string[] = [];
 		if (csrf.cookie) cookies.push(csrf.cookie);
-		const data: AuthSessionData = { user: lookup.user, expiresAt: lookup.expiresAt };
+		const data: AuthMeSessionData = {
+			authenticated: true,
+			user: lookup.user,
+			expiresAt: lookup.expiresAt,
+		};
 		return successResponse(data, requestId, { headers: cookieHeaders(cookies) });
 	}
 
 	const cookies: string[] = [];
-	const hasSessionCookie = readCookie(request, AUTH_COOKIE_NAMES.session) !== null;
 	if (hasSessionCookie) cookies.push(serializeClearedSessionCookie());
 	if (csrf.cookie) cookies.push(csrf.cookie);
 	const headers = cookieHeaders(cookies);
 
 	if (lookup.status === 'disabled') {
 		throw new ApiProblem(403, API_ERROR_CODES.ACCOUNT_DISABLED, { headers });
+	}
+	if (!hasSessionCookie) {
+		// A visitor without any session cookie is anonymous, not rejected.
+		const data: AuthAnonymousData = { authenticated: false, user: null };
+		return successResponse(data, requestId, { headers });
 	}
 	throw new ApiProblem(401, API_ERROR_CODES.UNAUTHENTICATED, { headers });
 }
@@ -208,15 +225,26 @@ async function handlePasswordChange(request: Request, env: Env, requestId: strin
 	const passwordHash = await hashPassword(payload.newPassword);
 	const now = new Date().toISOString();
 	await updateUserPassword(env.DB, lookup.user.id, passwordHash, now);
-	const revokedOtherSessions = await revokeOtherSessions(
-		env.DB,
-		lookup.user.id,
-		lookup.sessionId,
-		now,
-	);
+
+	const mandatoryChange = lookup.user.mustChangePassword;
+	const revoked = mandatoryChange
+		? await revokeAllSessions(env.DB, lookup.user.id, now)
+		: await revokeOtherSessions(env.DB, lookup.user.id, lookup.sessionId, now);
+	const revokedOtherSessions = mandatoryChange ? Math.max(0, revoked - 1) : revoked;
+
+	await recordSecurityAuditEvent(env.DB, {
+		eventType: mandatoryChange ? 'mandatory_password_changed' : 'password_changed',
+		actorUserId: lookup.user.id,
+		targetUserId: lookup.user.id,
+		details: { sessionsRevoked: revoked },
+	});
 
 	const data: AuthPasswordChangeData = { passwordChanged: true, revokedOtherSessions };
-	return successResponse(data, requestId);
+	return successResponse(data, requestId, {
+		...(mandatoryChange
+			? { headers: cookieHeaders([serializeClearedSessionCookie()]) }
+			: {}),
+	});
 }
 
 export async function handleAuthRequest(

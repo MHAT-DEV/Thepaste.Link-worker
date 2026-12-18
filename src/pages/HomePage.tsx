@@ -1,12 +1,13 @@
-import { useEffect, useId, useState } from 'react';
+import { Suspense, useEffect, useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useLocation } from 'react-router';
 import { ClipboardPaste, Contact, FileQuestion, Link2, type LucideIcon } from 'lucide-react';
 import { PlatformStats } from '../components/PlatformStats';
 import { PasteComposer } from '../components/pastes/PasteComposer';
 import { ShortenForm } from '../components/links/ShortenForm';
-import { BioEditor } from '../components/bio/BioEditor';
+import { RouteFallback } from '../components/ui/RouteFallback';
 import { TabList, type TabItem } from '../components/ui/Tabs';
+import { lazyNamed } from '../lib/lazyNamed';
 import { buttonClass, eyebrowClass } from '../lib/ui';
 import { useAuth } from '../lib/auth';
 import {
@@ -18,6 +19,10 @@ import {
 	type CreationMode,
 	type WorkspaceTab,
 } from '../lib/creation';
+
+// The bio workspace is the heaviest creator on this page; load it only after
+// the visitor opens the Bio tab.
+const BioEditor = lazyNamed(() => import('../components/bio/BioEditor'), 'BioEditor');
 
 const TOOL_TABS: ReadonlyArray<{
 	id: WorkspaceTab;
@@ -147,7 +152,11 @@ export function HomePage() {
 												onSwitchCreation={switchCreation}
 											/>
 										) : null}
-										{tab.id === 'bio' ? <BioEditor key={`bio-workspace`} /> : null}
+										{tab.id === 'bio' ? (
+											<Suspense fallback={<RouteFallback className="py-6" />}>
+												<BioEditor key={`bio-workspace`} />
+											</Suspense>
+										) : null}
 									</div>
 								);
 							})}

@@ -1,6 +1,6 @@
 import { BIO_RATE_LIMITS } from '../../src/shared/bio';
-import { enforceFixedWindowRateLimit, getClientAddress } from '../auth/rateLimit';
-import { sha256Hex } from '../auth/tokens';
+import { enforceFixedWindowRateLimit } from '../auth/rateLimit';
+import { deriveRequestSignals } from '../abuse/signals';
 
 export type BioRateLimitAction = keyof typeof BIO_RATE_LIMITS;
 
@@ -9,6 +9,7 @@ export async function enforceBioRateLimit(
 	action: BioRateLimitAction,
 	principalKey: string,
 	request: Request,
+	env?: Env,
 	nowMs = Date.now(),
 ): Promise<void> {
 	const config = BIO_RATE_LIMITS[action];
@@ -19,10 +20,10 @@ export async function enforceBioRateLimit(
 		config,
 		nowMs,
 	);
-	const ipHash = await sha256Hex(getClientAddress(request));
+	const { ipKey } = await deriveRequestSignals(request, env);
 	await enforceFixedWindowRateLimit(
 		db,
-		`bio_${action}:ip:${ipHash}`,
+		`bio_${action}:ip:${ipKey}`,
 		`bio_${action}`,
 		config,
 		nowMs,

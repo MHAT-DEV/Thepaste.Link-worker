@@ -1,8 +1,8 @@
 import { API_ERROR_CODES } from '../../src/shared/api';
 import {
 	BIO_LINKS_MAX,
-	BIO_PAGE_LIMITS,
 	BIO_THEMES,
+	getBioPageLimit,
 	BIO_USERNAME_PATTERN,
 	isBioAccentColor,
 	isBioBackgroundColor,
@@ -20,6 +20,7 @@ import {
 	type PublicBioPageData,
 } from '../../src/shared/bio';
 import { getQuotaWindow, normalizeDestinationUrl } from '../../src/shared/links';
+import type { MemberTier } from '../../src/shared/membership';
 import {
 	hasValidAccessGrant,
 	hashItemPassword,
@@ -185,8 +186,8 @@ export async function listBioPagesForOwner(
 	db: D1Database,
 	owner: BioOwner,
 	origin: string,
-): Promise<{ pages: BioPageData[]; limit: number; used: number }> {
-	const limit = owner.ownerType === 'member' ? BIO_PAGE_LIMITS.member : BIO_PAGE_LIMITS.guest;
+): Promise<{ pages: BioPageData[]; limit: number | null; used: number }> {
+	const limit = bioPageLimitFor(owner);
 	const rows =
 		owner.ownerType === 'member'
 			? await db
@@ -232,9 +233,7 @@ function isUniqueConstraintError(error: unknown): boolean {
 function mapBioCreateUniqueError(error: unknown, owner: BioOwner): never {
 	const message = String(error).toLowerCase();
 	if (message.includes('bio_page_limit_reached')) {
-		throw new ApiProblem(409, API_ERROR_CODES.BIO_PAGE_LIMIT_REACHED, {
-			params: { limit: BIO_PAGE_LIMITS.member },
-		});
+		throw bioPageLimitProblem(bioPageLimitFor(owner));
 	}
 	if (message.includes('bio_username_reservations') || message.includes('username')) {
 		throw new ApiProblem(409, API_ERROR_CODES.USERNAME_TAKEN);
@@ -253,6 +252,21 @@ function mapBioCreateUniqueError(error: unknown, owner: BioOwner): never {
 		);
 	}
 	throw error;
+}
+
+/** Current tier limit; null means unlimited (Administrator). */
+function bioPageLimitFor(owner: BioOwner): number | null {
+	return getBioPageLimit(owner.ownerType, owner.membership ?? 'free');
+}
+
+function bioPageLimitReached(used: number, limit: number | null): boolean {
+	return limit !== null && used >= limit;
+}
+
+function bioPageLimitProblem(limit: number | null): ApiProblem {
+	return new ApiProblem(409, API_ERROR_CODES.BIO_PAGE_LIMIT_REACHED, {
+		...(limit === null ? {} : { params: { limit } }),
+	});
 }
 
 async function countMemberBioPages(db: D1Database, userId: string | null): Promise<number> {
@@ -291,11 +305,8 @@ export async function createBioPage(
 
 	if (owner.ownerType === 'member') {
 		const used = await countMemberBioPages(db, owner.userId);
-		if (used >= BIO_PAGE_LIMITS.member) {
-			throw new ApiProblem(409, API_ERROR_CODES.BIO_PAGE_LIMIT_REACHED, {
-				params: { limit: BIO_PAGE_LIMITS.member },
-			});
-		}
+		const limit = bioPageLimitFor(owner);
+		if (bioPageLimitReached(used, limit)) throw bioPageLimitProblem(limit);
 	}
 
 	let username: string;
@@ -1144,13 +1155,11 @@ export async function claimGuestBioPage(
 	guestKeyHash: string | null,
 	origin: string,
 	nowMs = Date.now(),
+	membership: MemberTier = 'free',
 ): Promise<BioPageData> {
+	const limit = getBioPageLimit('member', membership);
 	const used = await countMemberBioPages(db, userId);
-	if (used >= BIO_PAGE_LIMITS.member) {
-		throw new ApiProblem(409, API_ERROR_CODES.BIO_PAGE_LIMIT_REACHED, {
-			params: { limit: BIO_PAGE_LIMITS.member },
-		});
-	}
+	if (bioPageLimitReached(used, limit)) throw bioPageLimitProblem(limit);
 	if (!guestKeyHash) throw new ApiProblem(404, API_ERROR_CODES.BIO_NOT_FOUND);
 
 	const guestRow = await db
@@ -1176,7 +1185,7 @@ export async function claimGuestBioPage(
 						g.created_at, g.updated_at
 					 FROM guest_bio_pages g
 					 WHERE g.id = ? AND g.guest_key_hash = ?
-					   AND (SELECT COUNT(*) FROM member_bio_pages WHERE user_id = ?) < 5
+					   ${limit === null ? '' : 'AND (SELECT COUNT(*) FROM member_bio_pages WHERE user_id = ?) < ?'}
 					   AND (
 						NOT EXISTS (
 							SELECT 1 FROM bio_username_reservations r WHERE r.username = g.username
@@ -1189,7 +1198,12 @@ export async function claimGuestBioPage(
 						)
 					   )`,
 				)
-				.bind(userId, guestRow.id, guestKeyHash, userId),
+				.bind(
+					userId,
+					guestRow.id,
+					guestKeyHash,
+					...(limit === null ? [] : [userId, limit]),
+				),
 			db
 				.prepare(
 					`INSERT INTO member_bio_links
@@ -1235,21 +1249,13 @@ export async function claimGuestBioPage(
 		]);
 	} catch (error) {
 		const usedAfter = await countMemberBioPages(db, userId);
-		if (usedAfter >= BIO_PAGE_LIMITS.member) {
-			throw new ApiProblem(409, API_ERROR_CODES.BIO_PAGE_LIMIT_REACHED, {
-				params: { limit: BIO_PAGE_LIMITS.member },
-			});
-		}
+		if (bioPageLimitReached(usedAfter, limit)) throw bioPageLimitProblem(limit);
 		ensureBioUniqueConflict(error);
 	}
 
 	if ((results[0]?.meta.changes ?? 0) === 0) {
 		const usedAfter = await countMemberBioPages(db, userId);
-		if (usedAfter >= BIO_PAGE_LIMITS.member) {
-			throw new ApiProblem(409, API_ERROR_CODES.BIO_PAGE_LIMIT_REACHED, {
-				params: { limit: BIO_PAGE_LIMITS.member },
-			});
-		}
+		if (bioPageLimitReached(usedAfter, limit)) throw bioPageLimitProblem(limit);
 		const claimedAfter = await db
 			.prepare('SELECT id FROM member_bio_pages WHERE id = ? AND user_id = ? LIMIT 1')
 			.bind(guestRow.id, userId)
@@ -1277,6 +1283,7 @@ export async function claimGuestBioPage(
 		ownerType: 'member',
 		userId,
 		guestKeyHash: null,
+		membership,
 		pageId: guestRow.id,
 	});
 	return toBioPageData(row, origin);

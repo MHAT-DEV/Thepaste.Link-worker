@@ -2,9 +2,11 @@
 
 | Item | Guest | Member |
 | --- | --- | --- |
-| Links created per day | 5 | 10 |
+| Links created per day | 5 | FREE 10 · MOD 20 · ADMIN unlimited |
 | Countdown before redirect | 5 seconds | 3 seconds |
 | Quota reset | Midnight Asia/Bangkok | Midnight Asia/Bangkok |
+
+Member limits use the server-assigned membership tier. Moderators receive twice the Free Member limit; Administrators are unlimited for creation but still subject to rate limits, abuse checks, and request-size limits.
 
 - Short codes are generated with 7 lowercase letters or digits when no alias is supplied.
 - Custom aliases are 3-32 lowercase letters, numbers, hyphens, or underscores and must start and end with a letter or number.

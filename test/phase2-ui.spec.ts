@@ -20,7 +20,7 @@ import {
 import en from '../src/locales/en/common.json';
 import th from '../src/locales/th/common.json';
 
-function createAuthValue(): AuthContextValue {
+function createAuthValue(overrides: Partial<AuthContextValue> = {}): AuthContextValue {
 	return {
 		status: 'guest',
 		user: null,
@@ -37,13 +37,31 @@ function createAuthValue(): AuthContextValue {
 		changePassword: async () => {
 			throw new Error('not used in render tests');
 		},
+		...overrides,
 	};
 }
+
+const FREE_MEMBER_AUTH = createAuthValue({
+	status: 'authenticated',
+	user: {
+		id: 'user-1',
+		username: 'alice',
+		email: 'alice@example.com',
+		status: 'active',
+		emailVerifiedAt: null,
+		passwordChangedAt: null,
+		mustChangePassword: false,
+		membership: 'free',
+		createdAt: '2026-01-01T00:00:00.000Z',
+	},
+	expiresAt: '2026-12-23T12:00:00.000Z',
+});
 
 async function renderWithProviders(
 	element: ReactNode,
 	language: 'en' | 'th',
 	initialEntries: string[] = ['/'],
+	authValue: AuthContextValue = createAuthValue(),
 ): Promise<string> {
 	const instance = createI18nInstance({ lng: language });
 	await instance.changeLanguage(language);
@@ -56,7 +74,7 @@ async function renderWithProviders(
 				{ initialEntries },
 				createElement(
 					AuthContext.Provider,
-					{ value: createAuthValue() },
+					{ value: authValue },
 					element,
 				),
 			),
@@ -105,6 +123,7 @@ describe('unified workspace and dashboard UI', () => {
 			),
 			'en',
 			['/dashboard/settings'],
+			FREE_MEMBER_AUTH,
 		);
 		expect(html).toContain('Overview');
 		expect(html).toContain('Short URLs');

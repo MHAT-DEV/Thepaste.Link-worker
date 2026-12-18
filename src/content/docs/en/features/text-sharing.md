@@ -2,7 +2,7 @@
 
 | Item | Guest | Member |
 | --- | --- | --- |
-| Maximum content size | 32 KiB | 256 KiB |
+| Maximum content size | 32 KiB | FREE 256 KiB · MOD 512 KiB · ADMIN up to 1 MiB |
 | Allowed visibility | Unlisted only | Public, Unlisted, Private |
 | Ownership key | Browser cookie | Account session |
 | Title length | Up to 120 characters | Up to 120 characters |

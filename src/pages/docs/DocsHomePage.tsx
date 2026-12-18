@@ -13,6 +13,7 @@ export function resolveDocsUiLanguage(i18n: { resolvedLanguage?: string; languag
 export function DocsHomePage() {
 	const { t, i18n } = useTranslation();
 	const language = resolveDocsUiLanguage(i18n);
+	const popularGuides = getDocsArticlesForCategory('guides');
 	const quickLinks = [
 		{
 			slug: 'getting-started',
@@ -64,6 +65,29 @@ export function DocsHomePage() {
 								</Link>
 							);
 						})}
+					</div>
+				</section>
+
+				<section aria-labelledby="docs-popular-heading" className="mt-12">
+					<h2 id="docs-popular-heading" className="docs-section-title">
+						{t('docs.home.popularTitle')}
+					</h2>
+					<p className="mt-1 text-sm text-muted">{t('docs.home.popularDescription')}</p>
+					<div className="mt-4 grid gap-4 sm:grid-cols-3">
+						{popularGuides.map((article) => (
+							<Link key={article.id} to={article.path} className="docs-quick-card">
+								<span className="block font-bold text-ink">
+									{article.title[language] ?? article.title.en}
+								</span>
+								<span className="mt-1 block text-sm text-muted">
+									{article.description[language] ?? article.description.en}
+								</span>
+								<span className="mt-3 inline-flex items-center gap-1 text-sm font-semibold text-ink">
+									{t('docs.home.openArticle')}
+									<ArrowRight className="size-4" aria-hidden="true" />
+								</span>
+							</Link>
+						))}
 					</div>
 				</section>
 

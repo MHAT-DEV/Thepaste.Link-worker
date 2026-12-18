@@ -4,6 +4,7 @@ import {
 	type AuthUser,
 	type UserStatus,
 } from '../../src/shared/auth';
+import { memberTierFromRole } from '../../src/shared/membership';
 import { readCookie } from './cookies';
 import { generateToken, sha256Hex } from './tokens';
 
@@ -23,6 +24,8 @@ export interface SessionLookupRow {
 	status: UserStatus;
 	email_verified_at: string | null;
 	password_changed_at: string | null;
+	must_change_password: number;
+	role: string | null;
 	created_at: string;
 }
 
@@ -88,9 +91,12 @@ export async function lookupSession(
 				u.status AS status,
 				u.email_verified_at AS email_verified_at,
 				u.password_changed_at AS password_changed_at,
+				u.must_change_password AS must_change_password,
+				ur.role AS role,
 				u.created_at AS created_at
 			FROM sessions s
 			INNER JOIN users u ON u.id = s.user_id
+			LEFT JOIN user_roles ur ON ur.user_id = u.id
 			WHERE s.token_hash = ?
 			LIMIT 1`,
 		)
@@ -116,6 +122,8 @@ export async function lookupSession(
 			status: row.status,
 			emailVerifiedAt: row.email_verified_at,
 			passwordChangedAt: row.password_changed_at,
+			mustChangePassword: row.must_change_password === 1,
+			membership: memberTierFromRole(row.role),
 			createdAt: row.created_at,
 		},
 	};
@@ -159,6 +167,18 @@ export async function revokeOtherSessions(
 			'UPDATE sessions SET revoked_at = ? WHERE user_id = ? AND id != ? AND revoked_at IS NULL',
 		)
 		.bind(now, userId, currentSessionId)
+		.run();
+	return result.meta.changes ?? 0;
+}
+
+export async function revokeAllSessions(
+	db: D1Database,
+	userId: string,
+	now: string,
+): Promise<number> {
+	const result = await db
+		.prepare('UPDATE sessions SET revoked_at = ? WHERE user_id = ? AND revoked_at IS NULL')
+		.bind(now, userId)
 		.run();
 	return result.meta.changes ?? 0;
 }

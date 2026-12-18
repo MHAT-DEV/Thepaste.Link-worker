@@ -1,5 +1,16 @@
 # Cloudflare Workers
 
+## Project context
+
+thePaste.link is a Cloudflare Worker plus React 19/Vite SPA for Short URLs, Text Sharing, and Bio Pages.
+
+- Read `README.md` and `docs/README.md` before changing behavior.
+- Worker code lives in `worker/`; browser code in `src/`; shared contracts in `src/shared/`; tests in `test/`; internal docs in `docs/`; public help in `src/content/docs/{en,th}/`.
+- D1 schema head is `migrations/0012_member_tiers.sql` (version 12). Never edit an applied migration; add the next numbered file.
+- Secrets are `ADMIN_BOOTSTRAP_SECRET` (required for bootstrap), `ABUSE_HMAC_SECRET` (recommended), and optional `TURNSTILE_SECRET_KEY`. Never reveal, regenerate, or overwrite a secret value.
+- Deployment, remote migrations, binding changes, and secret changes require explicit approval. Never commit or push generated build output.
+- Run `npm run typecheck`, `npx vitest run`, and `npm run build` before claiming completion.
+
 STOP. Your knowledge of Cloudflare Workers APIs and limits may be outdated. Always retrieve current documentation before any Workers, KV, R2, D1, Durable Objects, Queues, Vectorize, AI, or Agents SDK task.
 
 ## Docs

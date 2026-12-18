@@ -3,7 +3,7 @@
 Text Sharing lives on the home Smart Create Workspace **Text Sharing** tab (แชร์ข้อความ) and in the Text Sharing management screens.
 
 - Guests can create **Unlisted** text shares up to **32 KiB** each.
-- Members can create **Public**, **Unlisted**, or **Private** text shares up to **256 KiB** each.
+- Members can create **Public**, **Unlisted**, or **Private** text shares: **256 KiB** each for FREE, **512 KiB** for MOD, and up to **1 MiB** for ADMIN.
 - Guests cannot create Private text shares.
 - On the home workspace, switching between **Short URL**, **Text Sharing**, and **Link-in-Bio** keeps your entered form data until you submit or explicitly choose to create another resource.
 

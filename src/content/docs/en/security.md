@@ -1,6 +1,6 @@
 ## Threat classifications
 
-TheText share.link uses clear status vocabulary across its link and appeal workflows, but not every classification is active in the live redirect path yet.
+thePaste.link uses clear status vocabulary across its link and appeal workflows, but not every classification is active in the live redirect path yet.
 
 | Classification | Status in this release |
 | --- | --- |

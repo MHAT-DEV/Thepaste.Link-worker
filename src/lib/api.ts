@@ -1,6 +1,7 @@
 import {
 	AUTH_COOKIE_NAMES,
 	AUTH_CSRF_HEADER,
+	isAuthMeData,
 	isAuthSessionData,
 	isAccountAvatarData,
 	type AccountAvatarData,
@@ -63,6 +64,17 @@ import {
 	type ThemePreferenceData,
 } from '../shared/preferences';
 import { isPlatformStatsData, type PlatformStatsData } from '../shared/stats';
+import {
+	isAdminAuditListData,
+	isAdminMembershipUpdateData,
+	isAdminStatusData,
+	isAdminUserListData,
+	type AdminAuditListData,
+	type AdminMembershipAction,
+	type AdminMembershipUpdateData,
+	type AdminStatusData,
+	type AdminUserListData,
+} from '../shared/admin';
 import {
 	isFeedbackCommentResult,
 	isFeedbackDetail,
@@ -303,6 +315,19 @@ function isAuthPasswordChangeData(value: unknown): value is AuthPasswordChangeDa
 	);
 }
 
+/**
+ * A missing session is a normal state, not an error. The Worker now returns
+ * 200 with an explicit anonymous payload when no session cookie exists; a
+ * rejected (expired, revoked, malformed) session can still return 401, so the
+ * client keeps treating that as guest while surfacing every other failure.
+ */
+function isAnonymousSessionError(error: unknown): boolean {
+	return (
+		error instanceof ApiClientError &&
+		(error.code === API_ERROR_CODES.UNAUTHENTICATED || error.status === 401)
+	);
+}
+
 export async function fetchCurrentUser(signal?: AbortSignal): Promise<AuthSessionData | null> {
 	try {
 		const { data } = await fetchApiData('/api/auth/me', {
@@ -311,12 +336,16 @@ export async function fetchCurrentUser(signal?: AbortSignal): Promise<AuthSessio
 			credentials: 'same-origin',
 			signal,
 		});
-		if (!isAuthSessionData(data)) {
-			throw new ApiClientError(CLIENT_ERROR_CODES.INVALID_RESPONSE, { status: 200 });
+		if (isAuthMeData(data)) {
+			return data.authenticated ? { user: data.user, expiresAt: data.expiresAt } : null;
 		}
-		return data;
+		// Rolling-deploy compatibility with the pre-flag session response.
+		if (isAuthSessionData(data) && !('authenticated' in data)) {
+			return data;
+		}
+		throw new ApiClientError(CLIENT_ERROR_CODES.INVALID_RESPONSE, { status: 200 });
 	} catch (error) {
-		if (error instanceof ApiClientError && error.code === API_ERROR_CODES.UNAUTHENTICATED) {
+		if (isAnonymousSessionError(error)) {
 			return null;
 		}
 		throw error;
@@ -328,6 +357,64 @@ export async function registerAccount(
 	signal?: AbortSignal,
 ): Promise<AuthSessionData> {
 	return postJson('/api/auth/register', input, isAuthSessionData, signal);
+}
+
+export async function fetchAdminStatus(signal?: AbortSignal): Promise<AdminStatusData> {
+	const { data } = await fetchApiData('/api/admin/status', {
+		method: 'GET',
+		headers: { Accept: 'application/json' },
+		credentials: 'same-origin',
+		signal,
+	});
+	if (!isAdminStatusData(data)) {
+		throw new ApiClientError(CLIENT_ERROR_CODES.INVALID_RESPONSE, { status: 200 });
+	}
+	return data;
+}
+
+export async function fetchAdminUsers(
+	query = '',
+	signal?: AbortSignal,
+): Promise<AdminUserListData> {
+	const search = query.trim();
+	const suffix = search ? `?q=${encodeURIComponent(search)}` : '';
+	const { data } = await fetchApiData(`/api/admin/users${suffix}`, {
+		method: 'GET',
+		headers: { Accept: 'application/json' },
+		credentials: 'same-origin',
+		signal,
+	});
+	if (!isAdminUserListData(data)) {
+		throw new ApiClientError(CLIENT_ERROR_CODES.INVALID_RESPONSE, { status: 200 });
+	}
+	return data;
+}
+
+export async function fetchAdminAudit(signal?: AbortSignal): Promise<AdminAuditListData> {
+	const { data } = await fetchApiData('/api/admin/audit', {
+		method: 'GET',
+		headers: { Accept: 'application/json' },
+		credentials: 'same-origin',
+		signal,
+	});
+	if (!isAdminAuditListData(data)) {
+		throw new ApiClientError(CLIENT_ERROR_CODES.INVALID_RESPONSE, { status: 200 });
+	}
+	return data;
+}
+
+export async function updateAdminMembership(
+	userId: string,
+	action: AdminMembershipAction,
+	signal?: AbortSignal,
+): Promise<AdminMembershipUpdateData> {
+	return sendJson(
+		'PATCH',
+		`/api/admin/users/${encodeURIComponent(userId)}/membership`,
+		{ action },
+		isAdminMembershipUpdateData,
+		signal,
+	);
 }
 
 export async function loginAccount(

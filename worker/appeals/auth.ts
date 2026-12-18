@@ -5,6 +5,7 @@ import {
 } from '../../src/shared/appeals';
 import { generateToken, sha256Hex } from '../auth/tokens';
 import { lookupSession } from '../auth/sessions';
+import { hasPermission, PERMISSIONS } from '../../src/shared/permissions';
 import { ApiProblem } from '../http/problem';
 
 export interface ReviewerIdentity {
@@ -48,6 +49,9 @@ export async function requireReviewer(
 	const session = await lookupSession(env.DB, request);
 	if (session.status !== 'active') {
 		throw new ApiProblem(401, API_ERROR_CODES.UNAUTHENTICATED);
+	}
+	if (!hasPermission(session.user.membership, PERMISSIONS.moderationReview)) {
+		throw new ApiProblem(403, API_ERROR_CODES.FORBIDDEN);
 	}
 	const role = await isReviewerUser(env.DB, session.user.id);
 	if (!role) throw new ApiProblem(403, API_ERROR_CODES.FORBIDDEN);

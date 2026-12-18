@@ -9,6 +9,7 @@ import { translateApiError, translateValidationIssue } from '../src/i18n/apiErro
 import { createI18nInstance } from '../src/i18n/config';
 import { AuthContext, type AuthContextValue } from '../src/lib/auth';
 import { DashboardPage } from '../src/pages/DashboardPage';
+import { ChangePasswordPage } from '../src/pages/ChangePasswordPage';
 import { LoginPage } from '../src/pages/LoginPage';
 import { RegisterPage } from '../src/pages/RegisterPage';
 import { API_ERROR_CODES } from '../src/shared/api';
@@ -21,6 +22,8 @@ const TEST_USER: AuthUser = {
 	status: 'active',
 	emailVerifiedAt: null,
 	passwordChangedAt: null,
+	mustChangePassword: false,
+	membership: 'free',
 	createdAt: '2026-12-16T12:00:00.000Z',
 };
 
@@ -110,6 +113,26 @@ describe('auth UI in English and Thai', () => {
 		expect((thHtml.match(/aria-label="แสดงรหัสผ่าน"/g) ?? []).length).toBe(2);
 		expect(thHtml).toContain('aria-label="แบบฟอร์มสร้างบัญชี"');
 		expect(thHtml).not.toContain('Claim your spot on the board.');
+	});
+
+	it('renders the mandatory initial-password warning in English and Thai', async () => {
+		const authenticated = {
+			status: 'authenticated' as const,
+			user: { ...TEST_USER, mustChangePassword: true },
+			expiresAt: '2026-12-23T12:00:00.000Z',
+			errorCode: null,
+		};
+		const enHtml = await renderWithProviders(createElement(ChangePasswordPage), 'en', authenticated);
+		expect(enHtml).toContain('Initial password still active');
+		expect(enHtml).toContain('Current password');
+		expect(enHtml).toContain('Confirm new password');
+		expect(enHtml).toContain('Change password');
+
+		const thHtml = await renderWithProviders(createElement(ChangePasswordPage), 'th', authenticated);
+		expect(thHtml).toContain('รหัสผ่านเริ่มต้นยังใช้งานอยู่');
+		expect(thHtml).toContain('รหัสผ่านปัจจุบัน');
+		expect(thHtml).toContain('ยืนยันรหัสผ่านใหม่');
+		expect(thHtml).toContain('เปลี่ยนรหัสผ่าน');
 	});
 
 	it('renders guest and authenticated account menus in English and Thai', async () => {

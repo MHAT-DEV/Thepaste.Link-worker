@@ -4,6 +4,7 @@
  * so frontend and backend never drift apart.
  */
 
+import { scaleMemberLimit, type MemberTier } from './membership';
 import { isReservedRootSegment } from './routing';
 
 export const GUEST_COOKIE_NAME = '__Host-thepaste_guest';
@@ -19,6 +20,11 @@ export const LINK_QUOTAS = {
 } as const;
 
 export type LinkAccountType = keyof typeof LINK_QUOTAS;
+
+/** Member daily short-link limits: Free 10, Moderator 20, Administrator unlimited. */
+export function getMemberLinkDailyLimit(tier: MemberTier): number | null {
+	return scaleMemberLimit(LINK_QUOTAS.member.dailyLimit, tier);
+}
 
 export const QUOTA_TIMEZONE = 'Asia/Bangkok';
 export const QUOTA_UTC_OFFSET_MINUTES = 7 * 60;
@@ -83,9 +89,14 @@ export interface ShortLinkData {
 
 export interface LinkQuotaData {
 	accountType: LinkAccountType;
-	dailyLimit: number;
+	/** Member tier; null for guests. */
+	membership: MemberTier | null;
+	/** Null means unlimited (Administrator). */
+	dailyLimit: number | null;
 	used: number;
-	remaining: number;
+	/** Null means unlimited (Administrator). */
+	remaining: number | null;
+	unlimited: boolean;
 	quotaDate: string;
 	resetAt: string;
 }
@@ -238,14 +249,23 @@ export function isLinkQuotaData(value: unknown): value is LinkQuotaData {
 	if (typeof value !== 'object' || value === null || Array.isArray(value)) return false;
 	const record = value as Record<string, unknown>;
 	const validAccountType = record.accountType === 'guest' || record.accountType === 'member';
+	const unlimited = record.unlimited === true;
+	const validLimit = unlimited
+		? record.dailyLimit === null && record.remaining === null
+		: typeof record.dailyLimit === 'number' &&
+			Number.isFinite(record.dailyLimit) &&
+			typeof record.remaining === 'number' &&
+			Number.isFinite(record.remaining);
 	return (
 		validAccountType &&
-		typeof record.dailyLimit === 'number' &&
-		Number.isFinite(record.dailyLimit) &&
+		(record.membership === null ||
+			record.membership === 'free' ||
+			record.membership === 'mod' ||
+			record.membership === 'admin') &&
+		typeof record.unlimited === 'boolean' &&
+		validLimit &&
 		typeof record.used === 'number' &&
 		Number.isFinite(record.used) &&
-		typeof record.remaining === 'number' &&
-		Number.isFinite(record.remaining) &&
 		typeof record.quotaDate === 'string' &&
 		typeof record.resetAt === 'string' &&
 		!Number.isNaN(Date.parse(record.resetAt))

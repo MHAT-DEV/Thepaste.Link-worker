@@ -1,67 +1,178 @@
-# thePaste.link Worker
+# thePaste.link
 
-Cloudflare Worker + React/Vite/Tailwind application for **thePaste.link** - short links, link-in-bio pages, and pastes. The foundation provides routing, API envelope, validation helpers, security headers, i18n, and the public UI. Authentication adds registration, login, logout, sessions, the current-user endpoint, profile dashboard, password change, CSRF and rate-limit protection, and English/Thai auth UI. The URL shortener adds guest/member creation quotas, secure short codes and custom aliases, link management APIs and UI, `GET /:code` countdown interstitials, `GET /:code/go` 302 redirects with best-effort click counts, and Thai-first i18n with member language preferences. Link-in-Bio supports one page per guest or member, up to 10 links with a public first-5 + More toggle, safe raster avatars, username reservations, and explicit guest-to-member claim. Pastes support guest/member limits and visibility rules. Email verification/password recovery are not implemented yet.
+thePaste.link is a Cloudflare-native sharing workspace with three tools in one product:
 
-## Docs
+- **Short URLs** - compact links with optional aliases, expiry, password protection, a countdown interstitial, and best-effort click counts.
+- **Text Sharing** - UTF-8 text, code, structured data, logs, terminal output, and Markdown with visibility, expiry, and password controls.
+- **Bio Pages** - public profile pages at `/u/:username` with links, themes, avatars, publishing, password protection, and guest-to-member claiming.
 
-- [URL shortener (Phase 3)](docs/LINKS.md)
-- [Authentication architecture](docs/AUTH.md)
-- [Routing matrix](docs/ROUTING.md)
-- [API contract](docs/API.md)
-- [Internationalization](docs/I18N.md)
-- [Design system](docs/DESIGN.md)
-- [Component guidelines](docs/COMPONENT_GUIDELINES.md)
-- [Frontend rules](docs/FRONTEND_RULES.md)
-- [Documentation Centre and creation experience](docs/DOCUMENTATION.md)
-- [D1 migrations](migrations/README.md)
+The product also includes member accounts, a unified Dashboard, a Feedback Centre, an appeals workflow, a bilingual Documentation Centre, and role-based moderation and system management.
 
-## Local commands (PowerShell)
+Production: <https://thepaste.link> · Documentation: <https://thepaste.link/docs>
 
-```powershell
-npm run dev                 # Vite dev server (Worker + SPA)
-npm run typecheck           # Worker, app, node config, and test TypeScript projects
-npx vitest run              # all tests (Cloudflare vitest plugin)
-npm run build               # production build to dist/
-npx vite preview --host 127.0.0.1   # serve the built app locally
-npx wrangler types          # regenerate worker-configuration.d.ts after binding/config changes
+![thePaste.link workspace flow](public/docs/workflow.svg)
+
+## Technology stack
+
+| Layer | Technology |
+|---|---|
+| Runtime | Cloudflare Workers |
+| Frontend | React 19, TypeScript, Vite 8, React Router 8 |
+| Styling | Tailwind CSS v4 with a token-based design system |
+| Localization | i18next / react-i18next (Thai default, English supported) |
+| Data | Cloudflare D1 (SQLite) |
+| Object storage | Cloudflare R2 (avatars) |
+| Static delivery | Cloudflare Workers Static Assets |
+| Markdown | markdown-it with raw HTML disabled |
+| Tests | Vitest with the Cloudflare Vitest plugin |
+| Deployment | Wrangler 4 |
+
+## Architecture
+
+```mermaid
+flowchart LR
+  U[Browser / crawler] --> CF[Cloudflare edge]
+  CF -->|SPA routes and assets| A[Static Assets: React 19 SPA]
+  CF -->|"/api/*, /:code, SEO and discovery"| W[Cloudflare Worker]
+  W --> D[(D1: thepaste-db)]
+  W --> R[(R2: thepaste-bucket)]
+  A -->|JSON API calls| W
 ```
 
-Local D1 migration check (additive migrations only; remote migrations require explicit approval):
+- `worker/` contains the Worker entry point, HTTP helpers, domain services, and route handlers.
+- `src/` contains the React SPA, shared contracts, i18n resources, styles, and public documentation content.
+- `migrations/` contains the numbered D1 migrations. The current head is `0012_member_tiers.sql` (schema version 12).
+- `test/` contains Worker, database, API, UI, routing, security, SEO, and documentation tests.
+- `docs/` contains internal engineering documentation. Public help content lives in `src/content/docs/{en,th}/`.
+- `public/` contains static assets, `_headers`, and the pre-paint theme initializer.
+
+Routing is split deliberately: SPA routes are served asset-first, while `/api/*`, root-level short codes, sitemap/robots, agent discovery, and other Worker-owned paths run through the Worker. See [docs/ROUTING.md](docs/ROUTING.md).
+
+## Features
+
+| Area | Implemented today |
+|---|---|
+| Short URLs | Guest/member ownership, custom aliases, expiry, pause/activate, password gates with 30-minute grants, countdown interstitials, click counts |
+| Text Sharing | Formats: Plain, Formatted, Code, Config, JSON, XML, YAML, Markdown, Log, Terminal, SQL, Other UTF-8; Public/Unlisted/Private for members; expiry; password protection; safe rendering |
+| Bio Pages | Multiple pages per tier, 10 links per page (first 5 plus More publicly), themes, account or custom avatars, publish state, passwords, guest claim |
+| Accounts | Registration, login/logout, 7-day sessions, password change, account avatar, language and theme sync |
+| Dashboard | Overview, Links, Text Shares, Bio Pages, Usage, Settings, Security, Feedback; Moderation, Reports, and System sections for authorized roles |
+| Feedback | Public board, submission, detail, owner list, comments, votes, reviewer API |
+| Appeals | Service-user and domain-owner appeals, DNS TXT verification, status lookup, withdrawal, reviewer decisions |
+| Trust and safety | Guest identity registry, HMAC network signals, fixed-window rate limits, optional Turnstile server verification |
+| Discovery | `sitemap.xml`, `robots.txt`, `llms.txt`, and `/.well-known/ard.json` |
+| Docs | Bilingual `/docs` centre with search, categories, TOC, related articles, and local feedback |
+
+Not implemented: email verification, password recovery, MFA, session-list management, automated threat classification at redirect time, public link reporting, and paid subscriptions. See [docs/API.md](docs/API.md) and the public changelog for the current status.
+
+## Membership and quotas
+
+`user_roles` is the single role source: no row is a **Free Member**, `reviewer` is **Moderator**, and `admin` is **Administrator**. Server-side permission checks use `src/shared/permissions.ts`.
+
+| Limit | Guest | Free | Moderator | Administrator |
+|---|---|---|---|---|
+| Short URLs per day | 5 | 10 | 20 | Unlimited |
+| Bio Pages | 1 | 5 | 10 | Unlimited |
+| Text share size | 32 KiB | 256 KiB | 512 KiB | Up to 1 MiB request cap |
+| Bio links per page | 10 | 10 | 10 | 10 |
+
+Short-URL quotas reset at midnight `Asia/Bangkok` (UTC+7, no DST). Password-protected items, rate limits, CSRF, and request-size limits still apply to every tier.
+
+## Getting started
+
+Requirements: Node.js with npm, and a Cloudflare account for deployment.
+
+```powershell
+npm install
+
+# Local secrets (never commit .dev.vars)
+Copy-Item .dev.vars.example .dev.vars
+
+# Initialize the local D1 database
+npx wrangler d1 migrations apply thepaste-db --local
+
+# Start the Vite dev server (SPA + Worker)
+npm run dev
+```
+
+`wrangler dev` is also available when a raw Worker dev server is needed. Use the Local Explorer endpoints that Wrangler prints for debugging D1/R2/Worker state.
+
+## Configuration and secrets
+
+Cloudflare bindings are declared in `wrangler.jsonc`:
+
+| Binding | Resource |
+|---|---|
+| `DB` | D1 database `thepaste-db` |
+| `BUCKET` | R2 bucket `thepaste-bucket` |
+| `ASSETS` | Static Assets |
+
+Worker secrets (names only; never commit values):
+
+| Secret | Required | Purpose |
+|---|---|---|
+| `ADMIN_BOOTSTRAP_SECRET` | Yes for administrator bootstrap | Encrypts the one-time initial administrator credentials and authorizes the claim endpoint |
+| `ABUSE_HMAC_SECRET` | Recommended | Keyed HMAC for privacy-preserving IP/network abuse signals |
+| `TURNSTILE_SECRET_KEY` | Optional | Server-side Turnstile verification when a site key is configured |
+
+Set production secrets with `npx wrangler secret put <NAME>`. Copy `.dev.vars.example` to `.dev.vars` for local development. Administrator bootstrap and recovery are documented in [docs/ADMIN.md](docs/ADMIN.md); abuse controls are in [docs/ABUSE.md](docs/ABUSE.md).
+
+## Database migrations
+
+Migrations are additive by policy and live in `migrations/`. Never edit an applied migration; add a new numbered file.
 
 ```powershell
 npx wrangler d1 migrations list thepaste-db --local
 npx wrangler d1 migrations apply thepaste-db --local
 ```
 
-Deployment is intentionally not automated:
+Remote migrations require explicit operator approval and are never run automatically:
 
 ```powershell
-# After explicit approval only
+npx wrangler d1 migrations list thepaste-db --remote
+npx wrangler d1 migrations apply thepaste-db --remote
+```
+
+See [migrations/README.md](migrations/README.md) for the migration-by-migration history and rollback policy.
+
+## Build, test, and deploy
+
+```powershell
+npm run typecheck   # Worker, app, node config, and test TypeScript projects
+npx vitest run      # full test suite
+npm run build       # production build to dist/
+
+# Deployment after explicit approval
 npm run build
 npx wrangler deploy
 ```
 
-Never apply remote migrations or deploy without approval. Existing bindings are preserved: D1 `thepaste-db` (`DB`, id `d5b151ae-d16d-4799-bac6-a17ad426ea1e`), R2 `thepaste-bucket` (`BUCKET`), and Static Assets (`ASSETS`).
+`npm run deploy` runs the build and deploy in one step. Deployment is intentionally manual. Do not deploy, apply remote migrations, or change bindings without approval.
 
-## Documentation Centre and creation UX
+## Documentation
 
-The bilingual documentation centre lives at `/docs`, with `/docs/getting-started`, `/docs/guides/:slug`, `/docs/features/:slug`, `/docs/security`, `/docs/faq`, `/docs/troubleshooting`, and `/docs/changelog`. Articles are Markdown files in `src/content/docs/en/` and `src/content/docs/th/`; metadata (categories, titles, descriptions, tags, order, updated dates, related articles) lives separately in `src/content/docs/manifest.ts`, while UI labels stay in locale JSON. Thai and English files keep synced heading structures and FAQ categories.
+- [Documentation index](docs/README.md)
+- [Architecture overview](docs/ARCHITECTURE.md)
+- [Configuration and secrets](docs/CONFIGURATION.md)
+- [Frontend architecture](docs/frontend/README.md)
+- [API contract](docs/API.md)
+- [Authentication](docs/AUTH.md)
+- [Security model](docs/SECURITY.md)
+- [Routing](docs/ROUTING.md)
+- [Short URLs](docs/LINKS.md)
+- [Bio Pages](docs/BIO.md)
+- [Guest identity and abuse controls](docs/ABUSE.md)
+- [Administrator bootstrap](docs/ADMIN.md)
+- [SEO and discovery](docs/SEO.md)
+- [Internationalization](docs/I18N.md)
+- [Design system](docs/DESIGN.md)
+- [Component guidelines](docs/COMPONENT_GUIDELINES.md)
+- [Frontend rules](docs/FRONTEND_RULES.md)
+- [Documentation Centre](docs/DOCUMENTATION.md)
+- [D1 migrations](migrations/README.md)
 
-The wiki UI includes collapsible mobile navigation, expandable sidebar categories, breadcrumbs, an automatic Table of Contents, previous/next and related article links, safe Markdown rendering (no raw HTML, validated links/images, callouts, tables, lists, code blocks with copy buttons, local images), local-only Helpful / Not Helpful feedback, and local English/Thai search over titles, headings, descriptions, guides, and FAQ content. Search never reads private user data.
+## Contributing and security
 
-## Feedback Centre and Smart Create Workspace
+Read [CONTRIBUTING.md](CONTRIBUTING.md) before changing code or documentation. Run typecheck, tests, and build before opening a change.
 
-- **Feedback Centre:** `/feedback` provides a public searchable/filterable feedback overview with pagination; `/feedback/new` submits bug reports, feature requests, service requests, or general feedback with conditional fields, optional reproduction/expected/actual/technical details, validated evidence URLs, optional contact email, safe Markdown, and public/private visibility. `/feedback/:reference` shows details, labels, status history, resolution summary, comments/replies, and Helpful voting; `/feedback/mine` lists submissions owned by the member session or hashed guest cookie.
-- **Feedback security and moderation:** guest ownership is hashed server-side; client-supplied owner IDs and moderation fields are ignored. Public APIs never expose private submissions, contact email, evidence URLs, technical metadata, or submitter identity. Comments and votes are CSRF-protected and rate-limited; duplicate voting and duplicate submissions are prevented. Reviewer status/priority/label mutations live under `/api/feedback/reviewer/*` and require an active `user_roles` reviewer/admin role assigned out of band. There is no seeded admin account or reviewer web dashboard; if no authorized reviewer exists, submission/public read/editing/comments/voting work while official status/priority changes remain unavailable. Migration `migrations/0009_feedback_centre.sql` is additive and has not been applied remotely.
-- **Smart Create Workspace:** the homepage hero and promotional pieces are removed. The page opens directly to three ARIA tabs — **Short URL**, **Text Sharing** (แชร์ข้อความ), and **Link-in-Bio** — defaulting to Short URL unless a valid saved tab preference exists. Tabs switch in place without navigation or automatic submission, previously entered form state stays mounted while switching, and successful results replace only the active form using the existing inline result and social-sharing experience.
-- **Text Sharing:** existing paste routes/APIs remain compatible while all user-facing terminology uses Text Sharing / แชร์ข้อความ. Formats cover Plain Text, Formatted Text, Source Code, Configuration Files, JSON, XML, YAML, Markdown, Logs, Terminal Output, SQL, and Other UTF-8 Text; highlighting, copy-content, visibility, expiry, password protection, quotas, and safe Markdown/HTML rules are preserved.
-
-Short URL and Text Sharing creation use the inline form/result panel: after server-confirmed success the form collapses, the result card and generated URL remain, Copy Link stays visible, and next actions reset the form or switch services in the same workspace without reloading or deleting resources. A compact Share panel beside Copy Link supports Facebook, X, LINE, Telegram, WhatsApp, Reddit, Email, and native Web Share when supported without sharing passwords, private content, cookies, or access grants. Documentation articles cover feedback usage, categories/statuses, Text Sharing formats and privacy, Smart Tabs, and guest/member permissions; see [docs/DOCUMENTATION.md](docs/DOCUMENTATION.md) and [docs/API.md](docs/API.md).
-
-## Phase 2
-
-Phase 2 adds multi-profile Link-in-Bio (guest 1, member 5), separate account and independent Bio avatars with a per-page daily custom avatar limit (midnight Asia/Bangkok), password protection with PBKDF2 hashes and 30-minute item-scoped grants for Short URLs, Pastes, and Bio pages, a unified three-tab workspace, a `/dashboard` with overview/links/pastes/pages/settings, Dark/Light/System themes, browser language detection with persistent preferences, and the unified Lumen Glass design system. See [docs/API.md](docs/API.md), [docs/BIO.md](docs/BIO.md), [docs/LINKS.md](docs/LINKS.md), [docs/ROUTING.md](docs/ROUTING.md), [docs/DESIGN.md](docs/DESIGN.md), and [migrations/README.md](migrations/README.md). Migration `0007_phase2_profiles_security.sql` is additive and has not been applied remotely.
-
-## Feature improvements
-
-Adds automatic browser language following with persistent manual overrides, authenticated theme preference sync, public aggregate statistics (`GET /api/public/stats`) replacing the homepage status widget, secure appeals/dispute resolution workflows (`/appeal`, `/appeal/user`, `/appeal/domain-owner`, `/appeal/status`), separate guest Management navigation and `/bio/manage`, protected member Dashboard routes, and a Create Bio Page modal. Migration `0008_appeals_preferences_stats.sql` is additive; no remote migrations or deployment were performed. See [docs/API.md](docs/API.md), [docs/SECURITY.md](docs/SECURITY.md), [docs/ROUTING.md](docs/ROUTING.md), and [docs/DESIGN.md](docs/DESIGN.md).
+Report vulnerabilities privately to the project maintainers rather than in a public issue. Do not include credentials, session data, or production content in reports or documentation.

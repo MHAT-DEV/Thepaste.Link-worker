@@ -71,7 +71,7 @@ Then verify in a browser:
 
 - `/` with all three workspace tabs;
 - one creation flow per service (link, text share, bio);
-- `/links`, `/pastes`, `/bio/manage` and the four dashboard routes;
+- `/links`, `/pastes`, `/bio/manage` and the dashboard routes;
 - `/feedback`, `/feedback/new`, `/feedback/mine`, one detail page;
 - `/docs`, one guide, `/docs/faq`, `/docs/security`;
 - `/login`, `/register`, one protected redirect;

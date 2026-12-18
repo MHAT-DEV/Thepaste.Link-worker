@@ -19,6 +19,7 @@ import {
 	type BioPrincipal,
 } from '../bio/auth';
 import { enforceBioRateLimit } from '../bio/rateLimit';
+import { enforceGuestCreationRestriction, markGuestIdentityActivity } from '../abuse/service';
 import {
 	claimGuestBioPage,
 	createBioLink,
@@ -136,7 +137,7 @@ async function withPagePrincipal(
 	env: Env,
 	pageId: string | null,
 ): Promise<BioPrincipal> {
-	const principal = await resolveBioPrincipal(env.DB, request);
+	const principal = await resolveBioPrincipal(env.DB, request, { env });
 	return { ...principal, pageId };
 }
 
@@ -160,11 +161,13 @@ async function handleCreatePage(
 	validateCsrf(request);
 	const principal = await withPagePrincipal(request, env, pageId);
 	try {
+		await enforceGuestCreationRestriction(env.DB, request, env, principal.guestKeyHash);
 		const payload = parseCreateBioPagePayload(
 			await readJsonBody(request, { maxBytes: BIO_JSON_MAX_BYTES }),
 		);
-		await enforceBioRateLimit(env.DB, 'page', principal.rateLimitKey, request);
+		await enforceBioRateLimit(env.DB, 'page', principal.rateLimitKey, request, env);
 		const data = await createBioPage(env.DB, bioOwner(principal), payload, origin);
+		await markGuestIdentityActivity(env.DB, principal);
 		return successResponse(data, requestId, {
 			status: 201,
 			headers: principalHeaders(principal),
@@ -187,7 +190,7 @@ async function handleUpdatePage(
 		const payload = parseUpdateBioPagePayload(
 			await readJsonBody(request, { maxBytes: BIO_JSON_MAX_BYTES }),
 		);
-		await enforceBioRateLimit(env.DB, 'page', principal.rateLimitKey, request);
+		await enforceBioRateLimit(env.DB, 'page', principal.rateLimitKey, request, env);
 		const data = await updateBioPage(env.DB, bioOwner(principal), payload, origin);
 		return successResponse(data, requestId, { headers: principalHeaders(principal) });
 	} catch (error) {
@@ -204,7 +207,7 @@ async function handleDeletePage(
 	validateCsrf(request);
 	const principal = await withPagePrincipal(request, env, pageId);
 	try {
-		await enforceBioRateLimit(env.DB, 'page', principal.rateLimitKey, request);
+		await enforceBioRateLimit(env.DB, 'page', principal.rateLimitKey, request, env);
 		await deleteBioPageForOwner(env.DB, env.BUCKET, bioOwner(principal));
 		const data: DeleteBioPageData = { deleted: true };
 		return successResponse(data, requestId, { headers: principalHeaders(principal) });
@@ -219,7 +222,7 @@ async function handleListPages(
 	requestId: string,
 	origin: string,
 ): Promise<Response> {
-	const principal = await resolveBioPrincipal(env.DB, request);
+	const principal = await resolveBioPrincipal(env.DB, request, { env });
 	try {
 		const data = await listBioPagesForOwner(env.DB, bioOwner(principal), origin);
 		return successResponse(
@@ -240,9 +243,18 @@ async function handleClaim(
 ): Promise<Response> {
 	validateCsrf(request);
 	const userId = await requireClaimMemberId(request, env.DB);
+	const session = await lookupSession(env.DB, request);
+	const membership = session.status === 'active' ? session.user.membership : 'free';
 	const guestKeyHash = await getExistingGuestKeyHash(request);
-	await enforceBioRateLimit(env.DB, 'page', `user:${userId}`, request);
-	const data = await claimGuestBioPage(env.DB, userId, guestKeyHash, origin);
+	await enforceBioRateLimit(env.DB, 'page', `user:${userId}`, request, env);
+	const data = await claimGuestBioPage(
+		env.DB,
+		userId,
+		guestKeyHash,
+		origin,
+		Date.now(),
+		membership,
+	);
 	return successResponse(data, requestId);
 }
 
@@ -273,7 +285,7 @@ async function handleCreateLink(
 		const payload = parseCreateBioLinkPayload(
 			await readJsonBody(request, { maxBytes: BIO_JSON_MAX_BYTES }),
 		);
-		await enforceBioRateLimit(env.DB, 'link', principal.rateLimitKey, request);
+		await enforceBioRateLimit(env.DB, 'link', principal.rateLimitKey, request, env);
 		const data = await createBioLink(env.DB, bioOwner(principal), payload);
 		return successResponse(data, requestId, {
 			status: 201,
@@ -297,7 +309,7 @@ async function handleUpdateLink(
 		const payload = parseUpdateBioLinkPayload(
 			await readJsonBody(request, { maxBytes: BIO_JSON_MAX_BYTES }),
 		);
-		await enforceBioRateLimit(env.DB, 'link', principal.rateLimitKey, request);
+		await enforceBioRateLimit(env.DB, 'link', principal.rateLimitKey, request, env);
 		const data = await updateBioLink(env.DB, bioOwner(principal), linkId, payload);
 		return successResponse(data, requestId, { headers: principalHeaders(principal) });
 	} catch (error) {
@@ -315,7 +327,7 @@ async function handleDeleteLink(
 	validateCsrf(request);
 	const principal = await withPagePrincipal(request, env, pageId);
 	try {
-		await enforceBioRateLimit(env.DB, 'link', principal.rateLimitKey, request);
+		await enforceBioRateLimit(env.DB, 'link', principal.rateLimitKey, request, env);
 		await deleteBioLink(env.DB, bioOwner(principal), linkId);
 		const data: DeleteBioLinkData = { deleted: true, id: linkId };
 		return successResponse(data, requestId, { headers: principalHeaders(principal) });
@@ -334,7 +346,7 @@ async function handleUploadAvatar(
 	validateCsrf(request);
 	const principal = await withPagePrincipal(request, env, pageId);
 	try {
-		await enforceBioRateLimit(env.DB, 'avatar', principal.rateLimitKey, request);
+		await enforceBioRateLimit(env.DB, 'avatar', principal.rateLimitKey, request, env);
 
 		const rawType = request.headers.get('content-type');
 		const mediaType = rawType?.split(';', 1)[0]?.trim().toLowerCase() ?? '';
@@ -386,7 +398,7 @@ async function handleDeleteAvatar(
 	validateCsrf(request);
 	const principal = await withPagePrincipal(request, env, pageId);
 	try {
-		await enforceBioRateLimit(env.DB, 'avatar', principal.rateLimitKey, request);
+		await enforceBioRateLimit(env.DB, 'avatar', principal.rateLimitKey, request, env);
 		const data = await removeBioAvatar(env.DB, env.BUCKET, bioOwner(principal), origin);
 		return successResponse(data, requestId, { headers: principalHeaders(principal) });
 	} catch (error) {

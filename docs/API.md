@@ -2,6 +2,9 @@
 
 All Worker API responses use one JSON envelope and always carry an `X-Request-Id` header plus `Cache-Control: no-store`.
 
+> [!IMPORTANT]
+> This reference describes the current Worker at D1 schema version 12. Sections labeled "Phase 1-4" are historical groupings kept for continuity; the later "Phase 2 API additions" and "Feature improvements" sections are authoritative when an earlier detail conflicts. Membership is always server-derived: Free Member (no role row), Moderator (`reviewer`), or Administrator (`admin`).
+
 ## Success
 
 ```json
@@ -42,7 +45,7 @@ Error codes are stable, language-neutral identifiers defined in `src/shared/api.
 | `EMAIL_TAKEN` | 409 | Registration email already exists (case-insensitive) |
 | `INVALID_CREDENTIALS` | 401 | Unknown account or wrong password on login |
 | `CURRENT_PASSWORD_INCORRECT` | 400 | Current password did not match during password change |
-| `UNAUTHENTICATED` | 401 | Missing, expired, or revoked session |
+| `UNAUTHENTICATED` | 401 | Rejected session (malformed, expired, or revoked) |
 | `ACCOUNT_DISABLED` | 403 | Authenticated account is not active, or disabled account tried to log in |
 | `CSRF_INVALID` | 403 | Missing, mismatched, or cross-origin CSRF protection failure |
 | `RATE_LIMITED` | 429 | Too many attempts; `Retry-After` header and `params.retryAfter` (seconds) |
@@ -51,7 +54,28 @@ Error codes are stable, language-neutral identifiers defined in `src/shared/api.
 | `DAILY_QUOTA_EXCEEDED` | 429 | Daily link creation quota reached; `Retry-After` header and `params` (`accountType`, `dailyLimit`, `used`, `remaining`, `quotaDate`, `resetAt`, `retryAfter`) |
 | `BIO_NOT_FOUND` | 404 | Principal has no bio page (including claim with no guest page), or public username is unknown/unpublished/disabled/non-active |
 | `BIO_LINK_NOT_FOUND` | 404 | Bio link does not exist or is not owned by the caller |
-| `BIO_PAGE_EXISTS` | 409 | Principal already has a bio page (one page per guest/member) or claim conflicts with an existing member page |
+| `BIO_PAGE_EXISTS` | 409 | Principal already has a page on a legacy single-page route, or a guest claim conflicts with existing member data |
+| `BIO_PAGE_LIMIT_REACHED` | 409 | Bio page cap reached for the tier (`params.limit` when finite) |
+| `AVATAR_DAILY_LIMIT_REACHED` | 429 | Custom Bio avatar already updated today for that page (`params.resetAt`) |
+| `PASTE_NOT_FOUND` | 404 | Text share missing or not visible to the caller |
+| `PASTE_EXPIRED` | 410 | Text share has expired |
+| `PASTE_TOO_LARGE` | 413 | Text share content exceeds the tier byte limit |
+| `PASTE_GUEST_VISIBILITY_FORBIDDEN` | 403 | Guest tried to create or update a non-Unlisted text share |
+| `PASSWORD_REQUIRED` | 401 | Password-protected item has no valid access grant |
+| `INVALID_PASSWORD` | 401 | Unlock password did not match |
+| `FORBIDDEN` | 403 | Authenticated principal lacks the required role or permission |
+| `ADMIN_USER_NOT_FOUND` | 404 | Administrator user search target does not exist |
+| `APPEAL_NOT_FOUND` | 404 | Appeal reference unknown or not visible |
+| `APPEAL_INVALID_TRANSITION` | 409 | Requested appeal status transition is not allowed |
+| `APPEAL_VERIFICATION_REQUIRED` | 409 | Domain ownership must be verified before this transition |
+| `APPEAL_VERIFICATION_FAILED` | 422 | DNS TXT verification did not match |
+| `APPEAL_CONFLICT` | 409 | Appeal state conflicts with the requested operation |
+| `FEEDBACK_NOT_FOUND` | 404 | Feedback reference unknown or private to another viewer |
+| `FEEDBACK_DUPLICATE` | 409 | Same identity, category, and normalized title within 24 hours (`params.reference`) |
+| `FEEDBACK_COMMENT_NOT_FOUND` | 404 | Parent comment for a reply does not exist |
+| `PASSWORD_CHANGE_REQUIRED` | 403 | Initial administrator password must be changed before other API access |
+| `ADMIN_BOOTSTRAP_UNAVAILABLE` | 503 | Bootstrap envelope cannot be decrypted or initialization is not configured |
+| `ADMIN_BOOTSTRAP_ALREADY_CLAIMED` | 410 | One-time administrator credentials were already retrieved or an existing admin was preserved |
 | `INTERNAL_ERROR` | 500 | Unhandled failure; details are logged with the request ID, never returned |
 
 Client-only codes translated by the same table: `NETWORK_ERROR`, `INVALID_RESPONSE`, `UNKNOWN`.
@@ -165,11 +189,12 @@ Sets a cleared session cookie (`Max-Age=0` and an expired `Expires` value) and a
 
 Returns the current session and user, and ensures a CSRF cookie if one is missing.
 
-- Active session: `200` with `AuthSessionData` (`user` and `expiresAt`).
-- Missing, malformed, expired, or revoked session: `401 UNAUTHENTICATED`; if a session cookie was present it is cleared, and a CSRF cookie is issued when missing.
+- No session cookie (anonymous visitor): `200` with `{ "authenticated": false, "user": null }`. A CSRF cookie is issued when missing.
+- Active session: `200` with `{ "authenticated": true, "user": AuthUser, "expiresAt": string }`.
+- Malformed, expired, or revoked session cookie: `401 UNAUTHENTICATED`; the session cookie is cleared and a CSRF cookie is issued when missing.
 - Session belonging to a non-active account: `403 ACCOUNT_DISABLED` with the session cookie cleared and CSRF cookie ensured.
 
-The frontend treats `401 UNAUTHENTICATED` as the normal guest state.
+The frontend treats the explicit anonymous payload and `401 UNAUTHENTICATED` as the normal guest state. It never treats either as an authenticated session.
 
 ### `POST /api/auth/password`
 
@@ -181,7 +206,9 @@ Requires an active session and CSRF token.
 
 - Wrong current password: `400 CURRENT_PASSWORD_INCORRECT`.
 - Invalid new password or new password equal to current: `422 VALIDATION_FAILED` with field issues (`SAME_PASSWORD` for equality).
-- Success `200`: rehashes the new password with a fresh salt, updates `password_changed_at`, revokes all other sessions for the user, and keeps the current session active.
+- Success `200`: rehashes the new password with a fresh salt and updates `password_changed_at`.
+  - Normal change: revokes all other sessions and keeps the current session active.
+  - Mandatory initial-admin change (`mustChangePassword: true`): revokes every session including the current one, clears the session cookie, and requires a new login. `revokedOtherSessions` excludes the current session.
 
 ```json
 {
@@ -195,6 +222,34 @@ Requires an active session and CSRF token.
 
 - Unknown `/api/auth/*` paths fall through to `404 API_NOT_FOUND`.
 - `GET /api/auth/me` with a non-`GET` method returns `405` with `Allow: GET`; the four `POST` endpoints return `405` with `Allow: POST` for other methods.
+- `AuthUser` includes `mustChangePassword`. While it is true, every API path except login, me, logout, password change, health, and the bootstrap claim returns `403 PASSWORD_CHANGE_REQUIRED`.
+
+### `POST /api/admin/bootstrap/claim`
+
+One-time initial-administrator credential retrieval. Requires the separate `X-Admin-Bootstrap-Secret` header matching the deployment secret. Rate-limited per HMAC IP.
+
+- Success `200`: `{ username, email, password, mustChangePassword: true }`, `Cache-Control: no-store`.
+- Wrong or missing secret: `403 FORBIDDEN`.
+- Credentials already claimed, or an existing administrator was preserved: `410 ADMIN_BOOTSTRAP_ALREADY_CLAIMED`.
+- Envelope cannot be decrypted with the configured secret: `503 ADMIN_BOOTSTRAP_UNAVAILABLE`.
+
+The password is returned once and is never stored in plaintext. See [ADMIN.md](ADMIN.md).
+
+### `GET /api/admin/status`
+
+Requires an active session whose user has the `admin` role and has completed any mandatory password change. Returns role and bootstrap booleans only, never credentials.
+
+### `GET /api/admin/users?q=`
+
+Administrator only (`users.read`). Searches username/email with a literal, case-insensitive match (max 100 characters) and returns at most 50 accounts with `id`, `username`, `email`, `membership`, `isSelf`, and `createdAt`. Role state is derived from `user_roles`; the client never supplies it.
+
+### `PATCH /api/admin/users/:id/membership`
+
+Administrator only (`users.manage_roles`) plus CSRF. Body: `{ "action": "promote" }` or `{ "action": "demote" }`. Any `role`/`membership` field is ignored. Self-changes and changes to an existing Administrator return `403 FORBIDDEN`; an unknown user returns `404 ADMIN_USER_NOT_FOUND`. Success returns `{ userId, membership, changed }`. Effective changes are recorded in `security_audit_events`.
+
+### `GET /api/admin/audit`
+
+Administrator only (`audit.read`). Returns up to 100 credential-free audit events with event type, actor/target usernames, bounded details, and timestamp.
 
 ## Phase 3 URL shortener endpoints
 
@@ -206,8 +261,8 @@ All link endpoints use the standard envelope, `Cache-Control: no-store`, and the
 - **CSRF:** `POST /api/links`, `PATCH /api/links/:id`, `DELETE /api/links/:id`, and `PUT /api/preferences/language` require the same CSRF cookie + `X-CSRF-Token` + Origin/Sec-Fetch-Site checks as auth mutations.
 - **JSON body limit:** 16 KiB for link endpoints; JSON content type required.
 - **Ownership:** every link read/write is scoped to the caller's principal; links belonging to another guest/member return `404 LINK_NOT_FOUND`.
-- **Quota:** guests 5 creations/day, members 10/day, resetting at `Asia/Bangkok` midnight (`17:00:00Z`). Failed creations, edits, disables, and deletes never consume quota; deletes never restore it.
-- **Rate limits:** create 120 / 15 min and mutate 300 / 15 min per principal and per hashed IP (existing `auth_rate_limits` storage; `429 RATE_LIMITED` with `Retry-After`).
+- **Quota:** guests 5 creations/day, Free Members 10/day, Moderators 20/day, Administrators unlimited, resetting at `Asia/Bangkok` midnight (`17:00:00Z`). Failed creations, edits, disables, and deletes never consume quota; deletes never restore it.
+- **Rate limits:** create 120 / 15 min and mutate 300 / 15 min per principal and per HMAC IP (existing `auth_rate_limits` storage; `429 RATE_LIMITED` with `Retry-After`).
 
 ### `GET /api/links/quota`
 
@@ -218,9 +273,11 @@ Returns the current principal's quota. Issues a guest cookie on first guest acce
   "ok": true,
   "data": {
     "accountType": "guest",
+    "membership": null,
     "dailyLimit": 5,
     "used": 2,
     "remaining": 3,
+    "unlimited": false,
     "quotaDate": "2026-12-16",
     "resetAt": "2026-12-16T17:00:00.000Z"
   },
@@ -305,7 +362,7 @@ Full details, schema, avatar/R2 behavior, and frontend notes live in [BIO.md](BI
 - **JSON limit:** 16 KiB and `Content-Type: application/json` for page/link payloads; raw image body for avatar upload.
 - **Validation:** http/https-only destinations (`UNSAFE_URL`/`INVALID_URL`), curated theme/colour/icon allow-lists, title 80 / description 280 / link title 80 / URL 2048 chars, max 10 links (`LIMIT_REACHED` with `params.max: 10`; legacy pages with more than 10 existing rows are listed/editable without truncation but cannot add links until below the limit), `sortOrder` integer in range (`OUT_OF_RANGE`).
 - **Usernames:** member pages use the account username; guest page creation requires `username` (`3–24` lowercase `[a-z0-9_]`). `bio_username_reservations` plus DB uniqueness/triggers keep account usernames and Bio usernames globally collision-free under races (`409 USERNAME_TAKEN`).
-- **Rate limits:** fixed-window `auth_rate_limits` per member/guest principal (`user:<id>` or `guest:<sha256>`) and hashed IP: `bio_page` 120 / 15 min, `bio_link` 300 / 15 min, `bio_avatar` 30 / 15 min (`429 RATE_LIMITED` + `Retry-After`).
+- **Rate limits:** fixed-window `auth_rate_limits` per member/guest principal (`user:<id>` or `guest:<sha256>`) and HMAC IP: `bio_page` 120 / 15 min, `bio_link` 300 / 15 min, `bio_avatar` 30 / 15 min (`429 RATE_LIMITED` + `Retry-After`).
 
 ### Management endpoints
 
@@ -342,10 +399,10 @@ Full details, schema, avatar/R2 behavior, and frontend notes live in [BIO.md](BI
 
 ## Phase 2 API additions (multi-profile, avatars, passwords)
 
-### Multi-profile Link-in-Bio (member up to 5, guest 1)
+### Multi-profile Link-in-Bio (guest 1; member tiers: Free 5, Moderator 10, Administrator unlimited)
 
-- `GET /api/bio/pages` — owner list `{ accountType, pages: BioPageData[], limit, used }`.
-- `POST /api/bio/pages` — create a page (`title`, optional `username`, `description`, theme colours, `avatarMode`, optional `password`). Sixth member page returns `409 BIO_PAGE_LIMIT_REACHED` with `params.limit = 5`; guest second page returns `409 BIO_PAGE_EXISTS`; username conflicts return `409 USERNAME_TAKEN`.
+- `GET /api/bio/pages` — owner list `{ accountType, pages: BioPageData[], limit, used }`; `limit` is `null` for Administrators (unlimited).
+- `POST /api/bio/pages` — create a page (`title`, optional `username`, `description`, theme colours, `avatarMode`, optional `password`). Member caps are Free 5, Moderator 10, Administrator unlimited; over-cap returns `409 BIO_PAGE_LIMIT_REACHED` with `params.limit` when finite. Guest second page returns `409 BIO_PAGE_EXISTS`; username conflicts return `409 USERNAME_TAKEN`. Every tier remains limited to 10 links per page.
 - `GET/PATCH/DELETE /api/bio/pages/:id` — owner-scoped page read/update/delete. Update accepts `{ title, description, theme, background, textColor, accentColor, isPublished, avatarMode, password, clearPassword }`; `password` + `clearPassword: true` together return `422` with `CONFLICT`. Delete releases the username reservation and access grants only for that page.
 - `GET/POST /api/bio/pages/:id/links`, `PATCH/DELETE /api/bio/pages/:id/links/:linkId` — owner-scoped links for that page, max 10 new links; existing legacy links remain readable/manageable.
 - `GET/PUT/DELETE /api/bio/pages/:id/avatar` — owner-scoped avatar read/upload/remove. Successful custom uploads are limited to one per page per Asia/Bangkok calendar day (`429 AVATAR_DAILY_LIMIT_REACHED`, `params.resetAt`). Failed validation never consumes the allowance; changing `avatarMode` or the account avatar never consumes it.
@@ -371,7 +428,7 @@ Full details, schema, avatar/R2 behavior, and frontend notes live in [BIO.md](BI
 
 ### Legacy compatibility
 
-- `/links`, `/pastes`, `/dashboard/links`, `/dashboard/pastes`, `/dashboard/pages` still render their existing/updated managers; `/dashboard` is now the unified overview and `/dashboard/settings` holds account, avatar, password, language, and theme settings.
+- `/links`, `/pastes`, `/dashboard/links`, `/dashboard/pastes`, `/dashboard/pages` still render their existing/updated managers; `/dashboard` is the unified overview with `/dashboard/usage`, `/dashboard/settings`, `/dashboard/security`, `/dashboard/feedback`, and permission-gated `/dashboard/moderation`, `/dashboard/reports`, `/dashboard/system`, `/dashboard/system/users`, `/dashboard/system/audit`.
 
 ## Feature improvements: preferences, public stats, appeals
 
@@ -388,6 +445,15 @@ Full details, schema, avatar/R2 behavior, and frontend notes live in [BIO.md](BI
 - Counts come from the single-row maintained `platform_stats` aggregate table updated by D1 triggers on eligible inserts/deletes (short links, all member/guest Bio pages, and pastes including public/unlisted/private). No full-table scan runs per request. The endpoint returns `Cache-Control: public, max-age=30, stale-while-revalidate=60` and never exposes contents, identifiers, or private details.
 - `/api/health` remains available for internal monitoring and automated checks; the public homepage now shows three statistics cards instead of a user-facing System Status widget.
 
+### Agent discovery resources
+
+These are public Worker routes, not part of the JSON API envelope:
+
+- `GET/HEAD /llms.txt` — UTF-8 Markdown guidance for AI agents, served as `text/plain; charset=utf-8` with a one-hour cache. Lists only public site/documentation resources and never private, unlisted, dashboard, administrative, or internal API routes.
+- `GET/HEAD /.well-known/ard.json` — Agentic Resource Discovery manifest served as `application/json; charset=utf-8`. It contains `specVersion`, optional `host` metadata, and an `entries` array of ARD entries. The current entry advertises the public `llms.txt` agent guide with a `urn:air:` identifier, one `url`, and representative queries.
+- Both routes support `GET`/`HEAD`; other methods return `405` with `Allow: GET, HEAD`. Unknown paths under `/.well-known/` or `/llms.txt/` return a plain `404`, not SPA HTML.
+- `robots.txt` advertises the ARD manifest with `Agentmap:` and `index.html` advertises it with `<link rel="ard">`.
+
 ### Appeals and dispute resolution
 
 Anonymous service-user submissions and domain-owner appeals use shared infrastructure (`appeals`, `appeal_evidence`, `appeal_domain_verifications`, `appeal_status_history`, `appeal_decisions`, `appeal_rate_limits`). Mutating JSON endpoints require the standard CSRF cookie/header and accept JSON only (no file uploads).
@@ -397,7 +463,7 @@ Anonymous service-user submissions and domain-owner appeals use shared infrastru
 - `POST /api/appeals/domain-owner/verify` — `{ reference }`. Rate-limited; performs server-side DNS TXT verification via Cloudflare DNS-over-HTTPS for `_thepaste-verify.<domain>`. On match, records verification and transitions `PENDING_VERIFICATION → UNDER_REVIEW`; mismatch returns `422 APPEAL_VERIFICATION_FAILED` without changing status. Evidence URLs are never fetched.
 - `POST /api/appeals/status` — `{ reference }` public status lookup. Rate-limited per IP and returns only `reference`, `appealType`, `status`, `category`, timestamps, public status history, domain verification status/record name, and explicit decision fields. Explanation, contact email, evidence references, submitter IDs, challenge hashes, reviewer references, and moderation notes are never returned.
 - `POST /api/appeals/withdraw` — `{ reference }`. Capability-based withdrawal from withdrawable statuses; records `WITHDRAWN` history; idempotent once withdrawn.
-- Reviewer endpoints (require active session + explicit `user_roles` role `reviewer`/`admin`; ordinary members receive `403 FORBIDDEN`; no public admin dashboard):
+- Reviewer endpoints (require active session + explicit `user_roles` role `reviewer`/`admin`; ordinary members receive `403 FORBIDDEN`; administrative UI lives only inside the protected unified dashboard):
   - `GET /api/appeals/reviewer/:reference` — full private detail for authorized reviewers.
   - `POST /api/appeals/reviewer/:reference/transition` — `{ status, reason, decision? }`; validates workflow transitions, prevents self-review when the reviewer is the submitter, requires a domain verification for domain-owner `UNDER_REVIEW`/decisions, and records reviewer reference, reason, timestamp, and decision in one batch. Decision statuses (`ACCEPTED`, `PARTIALLY_ACCEPTED`, `REJECTED`) require a `decision` object with `decision`, `reason`, `affectedScopes` (subset of requested owner scopes), `countries`, `policies`, and explicit `enforcementChanges` covering each listed country/policy scope.
   - `POST /api/appeals/reviewer/:reference/verify-domain` — `{ reason }` documented manual domain verification fallback by an authorized reviewer (self-review blocked).
@@ -412,7 +478,7 @@ Anonymous service-user submissions and domain-owner appeals use shared infrastru
 - **Identity and ownership:** member submissions use the active session; guest submissions use the existing hashed guest cookie (`__Host-thepaste_guest`, SHA-256 stored in D1). Client-supplied owner IDs, owner types, statuses, priorities, labels, and resolution summaries are ignored. Guests never receive member-only Dashboard APIs.
 - **CSRF:** all mutations (`POST`, `PATCH`, `DELETE`) require the CSRF cookie + `X-CSRF-Token` plus Origin/Sec-Fetch-Site validation (`403 CSRF_INVALID` before body parsing).
 - **JSON limit:** 128 KiB and `Content-Type: application/json`.
-- **Rate limits:** fixed-window `feedback_rate_limits` per principal and hashed IP: create 10/hour, edit 20/15 min, comment 30/15 min, vote 60/15 min, reviewer mutation 120/15 min (`429 RATE_LIMITED` + `Retry-After`).
+- **Rate limits:** fixed-window `feedback_rate_limits` per principal and HMAC IP: create 10/hour, edit 20/15 min, comment 30/15 min, vote 60/15 min, reviewer mutation 120/15 min (`429 RATE_LIMITED` + `Retry-After`).
 - **Duplicate detection:** same submitter identity + category + normalized title within 24 hours returns `409 FEEDBACK_DUPLICATE` with `params.reference`.
 - **Visibility:** public submissions are readable by anyone with the reference; private submissions return `404 FEEDBACK_NOT_FOUND` to everyone except the submitter and authorized reviewers. Public projections never include contact email, evidence URLs, browser/OS/device details, or submitter identity.
 - **Evidence URLs:** validated as `http://`/`https://` only (max 10 URLs, 1000 chars each); the Worker never fetches them. Markdown is stored as text and rendered client-side with the existing safe Markdown renderer (raw HTML disabled, unsafe link schemes blocked).
@@ -432,7 +498,7 @@ Anonymous service-user submissions and domain-owner appeals use shared infrastru
 
 ### Reviewer endpoints
 
-Authorized reviewer endpoints require an active session plus a `reviewer` or `admin` row in `user_roles`; roles are assigned out of band in D1 and there are no seeded admin accounts or web moderation dashboard.
+Authorized reviewer endpoints require an active session plus a `reviewer` or `admin` row in `user_roles`; roles are assigned out of band in D1. There are no seeded admin accounts. Moderation, reports, and system management surfaces live inside the protected unified dashboard, and several sections are explicitly marked unavailable.
 
 | Endpoint | Behavior |
 |---|---|

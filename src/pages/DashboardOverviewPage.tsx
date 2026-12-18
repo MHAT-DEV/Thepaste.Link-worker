@@ -60,9 +60,12 @@ export function DashboardOverviewPage() {
 	}, []);
 
 	const quotaUsed = state.quota?.used ?? 0;
+	const quotaUnlimited = state.quota?.unlimited ?? false;
 	const quotaLimit = state.quota?.dailyLimit ?? 0;
 	const quotaPercent =
-		quotaLimit > 0 ? Math.min(100, Math.round((quotaUsed / quotaLimit) * 100)) : 0;
+		!quotaUnlimited && quotaLimit > 0
+			? Math.min(100, Math.round((quotaUsed / quotaLimit) * 100))
+			: 0;
 
 	return (
 		<div className="space-y-6">
@@ -106,7 +109,12 @@ export function DashboardOverviewPage() {
 							</dt>
 							<dd className="mt-2 text-3xl font-semibold tabular-nums tracking-[-0.03em] text-ink">
 								{state.bioPageCount ?? 0}
-								<span className="text-lg text-muted"> / {state.bioPageLimit ?? 0}</span>
+								<span className="text-lg text-muted">
+									{' / '}
+									{state.bioPageLimit === null
+										? t('membership.unlimited')
+										: state.bioPageLimit}
+								</span>
 							</dd>
 						</div>
 						<div className="rounded-card border border-line bg-surface-2/60 p-4">
@@ -115,21 +123,26 @@ export function DashboardOverviewPage() {
 							</dt>
 							<dd className="mt-2 text-3xl font-semibold tabular-nums tracking-[-0.03em] text-ink">
 								{quotaUsed}
-								<span className="text-lg text-muted"> / {quotaLimit}</span>
+								<span className="text-lg text-muted">
+									{' / '}
+									{quotaUnlimited ? t('membership.unlimited') : quotaLimit}
+								</span>
 							</dd>
-							<div
-								className="mt-3 h-2 overflow-hidden rounded-pill border border-line bg-surface"
-								role="progressbar"
-								aria-valuemin={0}
-								aria-valuemax={quotaLimit}
-								aria-valuenow={quotaUsed}
-								aria-label={t('dashboard.overview.todayQuota')}
-							>
+							{quotaUnlimited ? null : (
 								<div
-									className="h-full origin-left rounded-pill bg-brand"
-									style={{ transform: `scaleX(${quotaPercent / 100})` }}
-								/>
-							</div>
+									className="mt-3 h-2 overflow-hidden rounded-pill border border-line bg-surface"
+									role="progressbar"
+									aria-valuemin={0}
+									aria-valuemax={quotaLimit}
+									aria-valuenow={quotaUsed}
+									aria-label={t('dashboard.overview.todayQuota')}
+								>
+									<div
+										className="h-full origin-left rounded-pill bg-brand"
+										style={{ transform: `scaleX(${quotaPercent / 100})` }}
+									/>
+								</div>
+							)}
 						</div>
 					</dl>
 				)}

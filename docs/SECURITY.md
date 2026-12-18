@@ -90,8 +90,31 @@ model for Phase 2 password protection and the feature-improvement release
 
 - Reviewer endpoints require an active session whose user has an explicit
   `reviewer` or `admin` row in `user_roles`. Roles are assigned out-of-band;
-  there is no self-service role endpoint and no public admin dashboard. Normal
-  members receive `403 FORBIDDEN`.
+  there is no self-service role endpoint. The `/admin` dashboard is
+  role-checked by the Worker and exposes no credentials. Normal members receive
+  `403 FORBIDDEN`.
+- The first administrator may be bootstrapped once with random credentials,
+  PBKDF2 storage, and an AES-GCM one-time envelope retrieved only with a
+  separate `ADMIN_BOOTSTRAP_SECRET`. `admin_bootstrap` is a permanent guard row:
+  deleting the administrator or redeploying never recreates the credential.
+  See [ADMIN.md](ADMIN.md).
+- An initial administrator has `must_change_password = 1`. Until it changes the
+  password, the Worker allows only me/logout/password (plus login, health, and
+  the secret-authenticated bootstrap claim). The change revokes every session,
+  clears the session cookie, records a credential-free audit event, and
+  requires a new login.
+- Membership is server-derived from `user_roles`: no row = Free Member,
+  `reviewer` = Moderator, `admin` = Administrator. `src/shared/permissions.ts`
+  is the single permission catalog. Protected Worker routes call
+  `requirePermission`, which reads the session and current D1 role; frontend
+  navigation is never authoritative.
+- Moderator and Administrator quotas are role-based. Administrator unlimited
+  quotas do not bypass authentication, API rate limits, abuse detection,
+  CSRF, or request-size limits.
+- Role management is Administrator-only, CSRF-protected, and rejects
+  self-changes and changes to existing Administrator rows. The request body
+  carries an action, never a role value. Every effective change writes actor,
+  target, old tier, new tier, and timestamp to `security_audit_events`.
 - Self-review is blocked: if the reviewer's user id matches the appeal's
   submitter user id, transitions and manual domain verification return
   `403 FORBIDDEN`.
@@ -118,3 +141,40 @@ model for Phase 2 password protection and the feature-improvement release
   password changes/removals. Cookies are `HttpOnly; Secure; SameSite=Lax`.
 - Failed unlock attempts are rate-limited per IP+item and per item; protected
   content/destination/metadata is never returned before authorization.
+
+## Content Security Policy, Trusted Types, and anonymous sessions
+
+- HTML and static asset responses keep `script-src 'self'`. Cloudflare Web
+  Analytics injects its official beacon at the edge on this zone, so the only
+  extra element allowance is
+  `script-src-elem 'self' https://static.cloudflareinsights.com` with
+  `connect-src 'self' https://cloudflareinsights.com` for the RUM endpoint. No
+  `unsafe-inline`, `unsafe-eval`, or wildcard hosts are allowed.
+- The HTML CSP also sends `require-trusted-types-for 'script'` with
+  `trusted-types thepaste-jsonld`. That single policy creates the text for
+  non-executable `application/ld+json` metadata elements and rejects input that
+  is not valid JSON-LD. There is no default policy: Markdown and docs are parsed
+  into React elements, never into `innerHTML`, and the Bio and paste editors use
+  controlled form fields. Any future HTML sink must ship with a narrowly scoped
+  policy and a sanitizer, not a pass-through policy.
+- `GET /api/auth/me` returns `200` with
+  `{ "authenticated": false, "user": null }` when no session cookie exists.
+  A malformed, expired, or revoked session cookie still returns
+  `401 UNAUTHENTICATED` and is cleared. The client treats both as a normal guest
+  state and does not log them as application errors; 403, 500, malformed
+  responses, and network failures still surface.
+
+## HSTS rollout
+
+- Current policy: `Strict-Transport-Security: max-age=31536000` on every
+  response, without `includeSubDomains` or `preload`.
+- Stage 2, only after a complete inventory and HTTPS proof for every
+  `*.thepaste.link` host: `max-age=31536000; includeSubDomains`.
+- Stage 3, only with explicit owner approval and verified preload
+  eligibility: `max-age=63072000; includeSubDomains; preload`, then submission
+  to the preload list.
+- Prerequisites: no HTTP-only subdomain services, every subdomain keeps a valid
+  certificate, the Cloudflare zone does not emit a second HSTS header, and the
+  domain owner accepts the long-lived browser commitment. The current
+  wildcard certificate covers `*.thepaste.link`, but certificate coverage is not
+  proof that every subdomain is HTTPS-only.

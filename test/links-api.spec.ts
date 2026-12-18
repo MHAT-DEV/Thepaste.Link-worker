@@ -229,11 +229,14 @@ describe('daily quotas', () => {
 		const guestKeyHash = await sha256Hex('test-guest-token-for-midnight-reset');
 		const principal: LinkPrincipal = {
 			accountType: 'guest',
+			membership: null,
 			dailyLimit: 5,
 			ownerType: 'guest',
 			userId: null,
 			guestKeyHash,
 			quotaKey: `guest:${guestKeyHash}`,
+			ipKey: null,
+			networkKey: null,
 			guestCookie: null,
 		};
 
@@ -399,11 +402,14 @@ describe('short link creation and validation', () => {
 		const guestKeyHash = await sha256Hex('collision-test-guest');
 		const principal: LinkPrincipal = {
 			accountType: 'guest',
+			membership: null,
 			dailyLimit: 5,
 			ownerType: 'guest',
 			userId: null,
 			guestKeyHash,
 			quotaKey: `guest:${guestKeyHash}`,
+			ipKey: null,
+			networkKey: null,
 			guestCookie: null,
 		};
 		const first = await createShortLink(

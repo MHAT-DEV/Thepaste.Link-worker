@@ -67,6 +67,22 @@ export async function sha256Hex(value: string): Promise<string> {
 }
 
 /**
+ * Keyed pseudonym for network signals. Callers must pass the raw address only
+ * in memory and persist the returned digest, never the input.
+ */
+export async function hmacSha256Hex(secret: string, value: string): Promise<string> {
+	const key = await crypto.subtle.importKey(
+		'raw',
+		encoder.encode(secret),
+		{ name: 'HMAC', hash: 'SHA-256' },
+		false,
+		['sign'],
+	);
+	const signature = await crypto.subtle.sign('HMAC', key, encoder.encode(value));
+	return bytesToHex(new Uint8Array(signature));
+}
+
+/**
  * Constant-time comparison for two equal-purpose byte buffers. Length
  * differences are incorporated into the result instead of returning early.
  */

@@ -3,6 +3,32 @@
 		"title": "thePaste.link — short links, bio pages, and shared text",
 		"description": "Short links, link-in-bio pages, and secure text sharing on one fast, private-by-default service."
 	},
+	"seo": {
+		"home": {
+			"title": "thePaste.link - Short URLs, Text Sharing, and Bio Pages",
+			"description": "Create short URLs, share text and code snippets, and build a link-in-bio page. thePaste.link keeps three everyday sharing tools in one fast, private-by-default workspace."
+		},
+		"docs": {
+			"title": "Documentation - thePaste.link",
+			"description": "Guides and reference for short URLs, text sharing, Bio Pages, privacy, and account security on thePaste.link."
+		},
+		"feedback": {
+			"title": "Feedback Centre - thePaste.link",
+			"description": "Browse public feedback, report a bug, request a feature, or follow the status of your submission."
+		},
+		"appeal": {
+			"title": "Appeals - thePaste.link",
+			"description": "Learn how to appeal a blocked link, an account suspension, or a domain decision on thePaste.link."
+		},
+		"private": {
+			"title": "thePaste.link",
+			"description": "Private workspace and account pages on thePaste.link are not indexed by search engines."
+		},
+		"paste": {
+			"restrictedTitle": "Shared text - thePaste.link",
+			"restrictedDescription": "This text share is not public and is not indexed by search engines."
+		}
+	},
 	"brand": {
 		"homeLabel": "thePaste.link home"
 	},
@@ -23,7 +49,8 @@
 		"docs": "Documentation",
 		"feedback": "Feedback",
 		"openMenu": "Open menu",
-		"closeMenu": "Close menu"
+		"closeMenu": "Close menu",
+		"loadingPage": "Loading page…"
 	},
 	"language": {
 		"label": "Language"
@@ -250,6 +277,10 @@
 			"INVALID_PASSWORD": "That password is not correct.",
 			"BIO_PAGE_LIMIT_REACHED": "You have reached the maximum of {{limit}} bio pages.",
 			"AVATAR_DAILY_LIMIT_REACHED": "You can update this page's custom avatar once per day. Try again after midnight (Asia/Bangkok).",
+			"PASSWORD_CHANGE_REQUIRED": "Change the initial administrator password before continuing.",
+			"ADMIN_BOOTSTRAP_UNAVAILABLE": "Administrator initialization is not available. Check the bootstrap secret and recovery procedure.",
+			"ADMIN_BOOTSTRAP_ALREADY_CLAIMED": "The initial administrator credentials were already claimed.",
+			"ADMIN_USER_NOT_FOUND": "That user account could not be found.",
 			"FORBIDDEN": "You are not authorized to perform this action.",
 			"APPEAL_NOT_FOUND": "That appeal reference could not be found.",
 			"APPEAL_INVALID_TRANSITION": "That appeal status transition is not allowed.",
@@ -327,7 +358,8 @@
 			"error": "Could not load today’s link quota.",
 			"retry": "Try again",
 			"guestAccount": "Guest",
-			"memberAccount": "Member"
+			"memberAccount": "Member",
+			"unlimited": "Unlimited ({{used}} used today)"
 		},
 		"manager": {
 			"eyebrow": "Link board",
@@ -869,10 +901,68 @@
 			"other": "Other UTF-8 Text"
 		}
 	},
+	"passwordChange": {
+		"eyebrow": "Administrator security",
+		"title": "Change the initial password",
+		"body": "This administrator account was created with a one-time initial password. Choose a new password before using the service.",
+		"warningTitle": "Initial password still active",
+		"warningBody": "Administrative operations and normal application access stay blocked until the password is changed.",
+		"currentLabel": "Current password",
+		"newLabel": "New password",
+		"confirmLabel": "Confirm new password",
+		"submit": "Change password",
+		"submitting": "Changing password…",
+		"signInAgain": "Password changed. Sign in again with the new password.",
+		"sessionsRevoked": "All sessions were revoked.",
+		"logout": "Sign out"
+	},
+	"membership": {
+		"free": "FREE",
+		"mod": "MOD",
+		"admin": "ADMIN",
+		"unlimited": "Unlimited"
+	},
+	"admin": {
+		"eyebrow": "Super Admin",
+		"title": "Admin dashboard",
+		"body": "Administrator access is checked by the Worker on every protected admin request.",
+		"loading": "Checking administrator access…",
+		"bootstrapTitle": "Initial administrator",
+		"bootstrapInitialized": "Bootstrap record exists.",
+		"bootstrapPending": "Encrypted one-time credentials are waiting to be claimed.",
+		"bootstrapClaimed": "Credentials were claimed, or an existing administrator was preserved.",
+		"bootstrapNote": "Generated credentials are never shown in this dashboard.",
+		"accessTitle": "Access",
+		"roleLine": "Role: Super Admin",
+		"passwordLine": "Initial password changed",
+		"linksTitle": "Admin areas",
+		"feedbackLink": "Review feedback",
+		"appealsLink": "Review appeals",
+		"settingsLink": "Account settings",
+		"users": {
+			"title": "User & role management",
+			"body": "Search accounts, review the current membership tier, and promote or revoke Moderator access. Only Administrators can change roles, and nobody can change their own role.",
+			"searchLabel": "Search users",
+			"searchPlaceholder": "Search by username or email",
+			"search": "Search",
+			"loading": "Loading users…",
+			"empty": "No matching users.",
+			"you": "you",
+			"promote": "Promote to Moderator",
+			"demote": "Revoke Moderator",
+			"confirmPromote": "Promote @{{username}} to Moderator? Their limits double immediately.",
+			"confirmDemote": "Revoke Moderator access from @{{username}}? Their limits return to Free Member values immediately.",
+			"confirm": "Confirm change",
+			"applying": "Applying…",
+			"cancel": "Cancel",
+			"promoted": "@{{username}} is now a Moderator.",
+			"demoted": "@{{username}} is now a Free Member."
+		}
+	},
 	"workspace": {
 		"eyebrow": "Smart Create Workspace",
 		"title": "Create and share in one workspace.",
-		"body": "Pick Short URL, Text Sharing, or Link-in-Bio. Forms stay on this page while you switch tabs, and successful results replace only the active form.",
+		"body": "Short URL turns long addresses into compact links. Text Sharing publishes text, code, and snippets. Bio Pages collect your links on one profile page. Pick a tab; forms stay on this page while you switch, and a successful result replaces only the active form.",
 		"tabsLabel": "Smart Create tools",
 		"tabs": {
 			"links": "Short URL",
@@ -894,12 +984,137 @@
 		"title": "Dashboard",
 		"body": "Manage your links, text shares, Bio pages and account settings in one place.",
 		"navigationLabel": "Dashboard sections",
+		"breadcrumbLabel": "Breadcrumb",
+		"menu": "Dashboard menu",
+		"permissionChecking": "Checking dashboard access…",
+		"forbiddenTitle": "Access denied",
+		"forbiddenBody": "Your current membership does not include this dashboard area.",
+		"open": "Open",
+		"availability": {
+			"available": "Available",
+			"unavailable": "Unavailable"
+		},
 		"nav": {
 			"overview": "Overview",
 			"links": "Short URLs",
 			"pastes": "Text Sharing",
-			"pages": "Link-in-Bio",
-			"settings": "Settings"
+			"pages": "Bio Pages",
+			"usage": "Usage & Quotas",
+			"settings": "Account Settings",
+			"security": "Security & Sessions",
+			"feedback": "Feedback & Support",
+			"moderation": "Moderation",
+			"system": "System overview",
+			"users": "Users & roles",
+			"audit": "Security & audit",
+			"groups": {
+				"member": "Member",
+				"moderation": "Moderation",
+				"system": "System Management"
+			}
+		},
+		"usage": {
+			"eyebrow": "Usage",
+			"title": "Usage & quotas",
+			"body": "Your current membership tier and the limits that apply right now. Limits are recalculated from your role on every request."
+		},
+		"security": {
+			"eyebrow": "Security",
+			"title": "Security & sessions",
+			"body": "Review the current session and the security controls attached to your account.",
+			"sessionTitle": "Current session",
+			"membership": "Membership",
+			"accountStatus": "Account status",
+			"sessionExpires": "Session expires",
+			"passwordChanged": "Password changed",
+			"sessionNote": "Changing your password revokes other sessions. A mandatory initial administrator change revokes every session, including this one.",
+			"changePassword": "Change password",
+			"mandatoryChange": "Initial password change"
+		},
+		"moderation": {
+			"eyebrow": "Moderation",
+			"title": "Moderation workspace",
+			"body": "Authorized Moderator tools. Every action is checked again by the Worker against your current role.",
+			"serverNote": "Moderation permissions are server-verified. No role value from the browser is trusted.",
+			"sections": {
+				"overview": {
+					"title": "Moderation overview",
+					"body": "This hub is the entry point for moderation work in the unified dashboard."
+				},
+				"reports": {
+					"title": "User and content reports",
+					"body": "Open the feedback board to review member reports and their current status."
+				},
+				"queue": {
+					"title": "Review queue",
+					"body": "The reviewer appeals API exists, but this dashboard has no review-queue interface yet."
+				},
+				"threats": {
+					"title": "Threat reports",
+					"body": "No threat-intelligence read API or dashboard exists in this build."
+				},
+				"abuse": {
+					"title": "Abuse monitoring",
+					"body": "Abuse signals are stored in D1, but no authorized admin read API or dashboard exists in this build."
+				},
+				"history": {
+					"title": "Moderation history",
+					"body": "Moderation history is not exposed through an authorized API in this build."
+				}
+			}
+		},
+		"system": {
+			"eyebrow": "System Management",
+			"title": "System overview",
+			"body": "Administrator-only areas. This section reuses the existing admin APIs and never trusts client-side role state.",
+			"loading": "Loading system status…",
+			"loadError": "Could not load system status.",
+			"bootstrapTitle": "Initial administrator",
+			"auditTitle": "Security & audit",
+			"auditBody": "Credential-free administrative and security events recorded by the Worker.",
+			"auditLoading": "Loading audit events…",
+			"auditError": "Could not load audit events.",
+			"auditEmpty": "No audit events recorded yet.",
+			"auditActors": "Actor: {{actor}} · Target: {{target}}",
+			"auditSystemActor": "system",
+			"sections": {
+				"users": {
+					"title": "User & Role Management",
+					"body": "Search users and promote or revoke Moderator access. Administrators cannot change their own role."
+				},
+				"content": {
+					"title": "Content Management",
+					"body": "No administrative content-management API or UI exists in this build."
+				},
+				"threats": {
+					"title": "Threat Intelligence",
+					"body": "No threat-intelligence management API or UI exists in this build."
+				},
+				"abuse": {
+					"title": "Quota & Abuse Management",
+					"body": "Quota and abuse records exist in D1, but no administrative read/write UI exists in this build."
+				},
+				"feedback": {
+					"title": "Feedback & Support",
+					"body": "Open the existing feedback surfaces. Reviewer updates remain protected by the Worker."
+				},
+				"ads": {
+					"title": "Advertising & Monetization",
+					"body": "Unavailable by design: this service has no paid plans, subscriptions, billing, or advertising."
+				},
+				"docs": {
+					"title": "Documentation Management",
+					"body": "Documentation is versioned with the repository; there is no runtime documentation editor."
+				},
+				"config": {
+					"title": "System Configuration",
+					"body": "There is no runtime configuration editor. Deployment configuration stays in reviewed repository files and Wrangler secrets."
+				},
+				"audit": {
+					"title": "Security & Audit Logs",
+					"body": "Review the credential-free audit trail written by administrative and security actions."
+				}
+			}
 		},
 		"overview": {
 			"eyebrow": "Overview",
@@ -935,7 +1150,17 @@
 			"languageTitle": "Language",
 			"languageBody": "Saved to your account when you are signed in, and to this browser otherwise.",
 			"themeTitle": "Theme",
-			"themeBody": "System follows your operating system. A manual choice is remembered on this device."
+			"themeBody": "System follows your operating system. A manual choice is remembered on this device.",
+			"membershipEyebrow": "Membership",
+			"membershipTitle": "Usage and limits",
+			"membershipBody": "Your tier is assigned server-side. A role change takes effect on the next request without recreating the account.",
+			"membershipTier": "Current tier",
+			"shortLinkQuota": "Short URLs today",
+			"textShareSize": "Max text share size",
+			"bioPageQuota": "Bio pages",
+			"bioLinksPerPage": "Links per Bio page",
+			"membershipLoadError": "Could not load live usage. Limits are still enforced by the server.",
+			"membershipNote": "API rate limits, abuse detection, authentication, and request-size safety limits still apply at every tier."
 		}
 	},
 	"passwordGate": {
@@ -1099,6 +1324,8 @@
 			"title": "Documentation Centre",
 			"description": "Practical guides and reference for Short URLs, Text Sharing, Bio Pages, feedback, security, and your account.",
 			"quickTitle": "Start here",
+			"popularTitle": "Popular guides",
+			"popularDescription": "Short walkthroughs for creating and sharing each resource.",
 			"openArticle": "Open article",
 			"categoriesTitle": "Browse by category"
 		},

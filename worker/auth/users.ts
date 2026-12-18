@@ -1,5 +1,6 @@
 import type { AuthUser, UserStatus } from '../../src/shared/auth';
 import { API_ERROR_CODES } from '../../src/shared/api';
+import type { MemberTier } from '../../src/shared/membership';
 import { ApiProblem } from '../http/problem';
 
 export interface UserRow {
@@ -10,12 +11,13 @@ export interface UserRow {
 	status: UserStatus;
 	email_verified_at: string | null;
 	password_changed_at: string | null;
+	must_change_password: number;
 	last_login_at: string | null;
 	created_at: string;
 	updated_at: string;
 }
 
-export function toAuthUser(row: UserRow): AuthUser {
+export function toAuthUser(row: UserRow, membership: MemberTier = 'free'): AuthUser {
 	return {
 		id: row.id,
 		username: row.username,
@@ -23,6 +25,8 @@ export function toAuthUser(row: UserRow): AuthUser {
 		status: row.status,
 		emailVerifiedAt: row.email_verified_at,
 		passwordChangedAt: row.password_changed_at,
+		mustChangePassword: row.must_change_password === 1,
+		membership,
 		createdAt: row.created_at,
 	};
 }
@@ -118,6 +122,8 @@ export async function createUser(db: D1Database, input: NewUserInput): Promise<A
 		status: 'active',
 		emailVerifiedAt: null,
 		passwordChangedAt: null,
+		mustChangePassword: false,
+		membership: 'free',
 		createdAt: input.now,
 	};
 }
@@ -129,7 +135,11 @@ export async function updateUserPassword(
 	now: string,
 ): Promise<void> {
 	await db
-		.prepare('UPDATE users SET password_hash = ?, password_changed_at = ?, updated_at = ? WHERE id = ?')
+		.prepare(
+			`UPDATE users
+			 SET password_hash = ?, password_changed_at = ?, must_change_password = 0, updated_at = ?
+			 WHERE id = ?`,
+		)
 		.bind(passwordHash, now, now, userId)
 		.run();
 }

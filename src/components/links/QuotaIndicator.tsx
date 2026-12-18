@@ -54,13 +54,20 @@ export function QuotaIndicator({ state, onRetry }: QuotaIndicatorProps) {
 		>
 			<div className="flex flex-wrap items-center gap-2">
 				<Badge tone="accent">{accountLabel}</Badge>
+				{quota.membership ? (
+					<Badge tone={quota.membership === 'admin' ? 'brand' : 'neutral'}>
+						{quota.membership === 'admin' ? 'ADMIN' : quota.membership === 'mod' ? 'MOD' : 'FREE'}
+					</Badge>
+				) : null}
 				<p role="status" aria-live="polite" className="font-semibold">
-					{quota.remaining > 0
-						? t('links.quota.remaining', {
-								remaining: quota.remaining,
-								limit: quota.dailyLimit,
-							})
-						: t('links.quota.exhausted', { limit: quota.dailyLimit })}
+					{quota.unlimited
+						? t('links.quota.unlimited', { used: quota.used })
+						: (quota.remaining ?? 0) > 0
+							? t('links.quota.remaining', {
+									remaining: quota.remaining,
+									limit: quota.dailyLimit,
+								})
+							: t('links.quota.exhausted', { limit: quota.dailyLimit })}
 				</p>
 			</div>
 			<p className="mt-1 text-xs text-muted">

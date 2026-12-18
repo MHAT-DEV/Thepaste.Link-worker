@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { Link, useNavigate } from 'react-router';
 import { useAuth } from '../../lib/auth';
 import { buttonClass } from '../../lib/ui';
+import { MembershipBadge } from './MembershipBadge';
 
 export function UserMenu() {
 	const { t } = useTranslation();
@@ -40,6 +41,7 @@ export function UserMenu() {
 				aria-label={t('auth.menu.regionLabel')}
 				className="flex flex-wrap items-center justify-end gap-2"
 			>
+				<MembershipBadge membership={user.membership} />
 				<Link
 					to="/dashboard"
 					aria-label={t('auth.menu.signedInAs', { username: user.username })}

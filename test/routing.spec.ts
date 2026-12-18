@@ -17,7 +17,7 @@ describe('routing namespace helpers', () => {
 	});
 
 	it('reserves every application route and public root file', () => {
-		for (const segment of ['api', 'assets', 'login', 'register', 'dashboard', 'admin', 'p', 'u', 'links', 'pastes', 'appeal', 'bio', 'docs', 'feedback', 'message', 'random']) {
+		for (const segment of ['api', 'assets', 'login', 'register', 'change-password', 'dashboard', 'admin', 'p', 'u', 'links', 'pastes', 'appeal', 'bio', 'docs', 'feedback', 'message', 'random']) {
 			expect(isReservedRootSegment(segment)).toBe(true);
 			expect(isReservedRootSegment(`/${segment}`)).toBe(false);
 			expect(isReservedRootSegment(` ${segment.toUpperCase()} `)).toBe(true);
@@ -32,6 +32,7 @@ describe('routing namespace helpers', () => {
 			'assets',
 			'login',
 			'register',
+			'change-password',
 			'dashboard',
 			'admin',
 			'p',

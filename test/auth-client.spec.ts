@@ -17,7 +17,7 @@ import {
 	validateRegisterForm,
 } from '../src/lib/authForm';
 import { AUTH_COOKIE_NAMES, AUTH_CSRF_HEADER, type AuthSessionData } from '../src/shared/auth';
-import { API_ERROR_CODES } from '../src/shared/api';
+import { API_ERROR_CODES, CLIENT_ERROR_CODES } from '../src/shared/api';
 
 function jsonResponse(body: unknown, status = 200): Response {
 	return new Response(JSON.stringify(body), {
@@ -34,6 +34,8 @@ const SESSION: AuthSessionData = {
 		status: 'active',
 		emailVerifiedAt: null,
 		passwordChangedAt: null,
+		mustChangePassword: false,
+		membership: 'free',
 		createdAt: '2026-12-16T12:00:00.000Z',
 	},
 	expiresAt: '2026-12-23T12:00:00.000Z',
@@ -107,6 +109,68 @@ describe('frontend auth API client', () => {
 		await expect(fetchCurrentUser()).rejects.toMatchObject({
 			code: API_ERROR_CODES.ACCOUNT_DISABLED,
 			status: 403,
+		});
+	});
+
+	it('maps the explicit anonymous 200 payload to guest', async () => {
+		vi.stubGlobal(
+			'fetch',
+			vi.fn(async () => success({ authenticated: false, user: null })),
+		);
+		await expect(fetchCurrentUser()).resolves.toBeNull();
+	});
+
+	it('maps an authenticated /me payload to the session and never trusts a false flag with a user', async () => {
+		vi.stubGlobal(
+			'fetch',
+			vi.fn(async () => success({ ...SESSION, authenticated: true })),
+		);
+		await expect(fetchCurrentUser()).resolves.toEqual(SESSION);
+
+		vi.stubGlobal(
+			'fetch',
+			vi.fn(async () => success({ authenticated: false, user: SESSION.user })),
+		);
+		await expect(fetchCurrentUser()).rejects.toMatchObject({ code: 'INVALID_RESPONSE' });
+	});
+
+	it('treats anonymous session probes as guest without logging an error', async () => {
+		const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+		try {
+			vi.stubGlobal(
+				'fetch',
+				vi.fn(async () => failure(API_ERROR_CODES.UNAUTHENTICATED, 401)),
+			);
+			await expect(fetchCurrentUser()).resolves.toBeNull();
+			expect(errorSpy).not.toHaveBeenCalled();
+
+			// An intermediary may strip the JSON envelope; the status is enough.
+			vi.stubGlobal('fetch', vi.fn(async () => new Response('Unauthorized', { status: 401 })));
+			await expect(fetchCurrentUser()).resolves.toBeNull();
+			expect(errorSpy).not.toHaveBeenCalled();
+		} finally {
+			errorSpy.mockRestore();
+		}
+	});
+
+	it('still reports server and network failures from the session probe', async () => {
+		vi.stubGlobal(
+			'fetch',
+			vi.fn(async () => failure(API_ERROR_CODES.INTERNAL_ERROR, 500)),
+		);
+		await expect(fetchCurrentUser()).rejects.toMatchObject({
+			code: API_ERROR_CODES.INTERNAL_ERROR,
+			status: 500,
+		});
+
+		vi.stubGlobal(
+			'fetch',
+			vi.fn(async () => {
+				throw new TypeError('offline');
+			}),
+		);
+		await expect(fetchCurrentUser()).rejects.toMatchObject({
+			code: CLIENT_ERROR_CODES.NETWORK_ERROR,
 		});
 	});
 

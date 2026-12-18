@@ -1,6 +1,6 @@
 # Link-in-Bio (Phase 4 + Phase 1 completion)
 
-Link-in-Bio provides one page per guest browser or registered member, up to 10 links per page, safe raster avatars, global username reservations across accounts and Bio pages, an explicit guest-to-member claim, and an accessible public page that shows the first 5 active links with a More toggle when more exist. Existing Phase 1-5 behavior is preserved. The feature reuses the existing Cloudflare Worker, D1 database (`thepaste-db`), R2 bucket (`thepaste-bucket` / `BUCKET`), Static Assets SPA, React 19 UI, and i18n system. No new Cloudflare resources or paid services are used.
+Link-in-Bio provides one page per guest browser and tier-based multi-profile pages for registered members (Free 5, Moderator 10, Administrator unlimited), up to 10 links per page, safe raster avatars, global username reservations across accounts and Bio pages, an explicit guest-to-member claim, and an accessible public page that shows the first 5 active links with a More toggle when more exist. The feature reuses the existing Cloudflare Worker, D1 database (`thepaste-db`), R2 bucket (`thepaste-bucket` / `BUCKET`), Static Assets SPA, React 19 UI, and i18n system. No new Cloudflare resources or paid services are used.
 
 ## Canonical URL
 
@@ -46,7 +46,7 @@ Indexes: `idx_bio_pages_published (is_published)`, `idx_bio_pages_updated_at (up
 
 Indexes: `idx_bio_links_page_order (bio_page_id, sort_order, created_at, id)`, `idx_bio_links_page_active (bio_page_id, is_active, sort_order)`.
 
-Current migration sets `app_meta.schema_version = '6'`.
+Current schema head is `12` (`0012_member_tiers.sql`). `0004`/`0006` set version 6 when they ran; `0007` later introduced `member_bio_pages`/`member_bio_links` and `0012` made the member page cap tier-aware. The legacy `bio_pages`/`bio_links` tables remain in the database during the compatibility window but are no longer read or written by the Worker.
 
 ## Shared contract
 
@@ -73,7 +73,7 @@ All management endpoints:
 - Require the existing CSRF cookie + `X-CSRF-Token` + Origin/Sec-Fetch-Site checks on every mutation (`POST`/`PATCH`/`PUT`/`DELETE`). Failures return `403 CSRF_INVALID` before body parsing or data changes.
 - Accept `Content-Type: application/json` with a 16 KiB body limit (except avatar upload).
 - Use parameterized D1 SQL and the standard response envelope with `Cache-Control: no-store` and `X-Request-Id`.
-- Apply fixed-window mutation rate limits per member/guest principal and per hashed IP using `auth_rate_limits`: `bio_page` 120 / 15 min, `bio_link` 300 / 15 min, `bio_avatar` 30 / 15 min (`429 RATE_LIMITED` with `Retry-After`).
+- Apply fixed-window mutation rate limits per member/guest principal and per HMAC IP using `auth_rate_limits`: `bio_page` 120 / 15 min, `bio_link` 300 / 15 min, `bio_avatar` 30 / 15 min (`429 RATE_LIMITED` with `Retry-After`).
 
 | Endpoint | Purpose |
 |---|---|
@@ -86,7 +86,7 @@ All management endpoints:
 | `POST /api/bio/links` | Add link (`201`; max 10 links → `422 LIMIT_REACHED { max: 10 }`) |
 | `PATCH /api/bio/links/:id` | Edit link title/URL/icon/`isActive` and reorder with `sortOrder` |
 | `DELETE /api/bio/links/:id` | Delete link, normalize remaining sort orders, return `{ deleted: true, id }` |
-| `GET /api/bio/me/avatar` | Own avatar bytes (authenticated) |
+| `GET /api/bio/me/avatar` | Own avatar bytes (member session or guest cookie principal) |
 | `PUT /api/bio/avatar` | Upload/replace avatar from raw image body |
 | `DELETE /api/bio/avatar` | Remove avatar from the page and delete the R2 object |
 
@@ -133,7 +133,7 @@ Public profile behavior:
 ## Frontend
 
 - `/u/:username` (`src/pages/PublicBioPage.tsx`): public Linktree-style page, no auth required. Shows loading, not-found, error, and ready states; uses the shared `BioPreview` component with safe links (`target="_blank" rel="noopener noreferrer nofollow"`, only validated http/https destinations), avatar with initial fallback, brand mark, display name, description, and active links. Document `title` and meta description come from the profile while ready and localized fallbacks otherwise. User text is rendered only as React text nodes, never as HTML. The strict CSP forbids inline styles/scripts.
-- `/dashboard/pages` (`src/components/bio/BioEditor.tsx`): guest/member editor. Loads real page/links from the API (or shows create-page form when `GET /api/bio/me` returns `BIO_NOT_FOUND`). Guests choose a Bio username; signed-in members creating with a guest page from the same browser see an explicit Claim guest page action. Supports title/description editing, avatar upload/remove, add/edit/delete/enable/disable links (max 10), accessible up/down reorder controls, theme preset and curated colour swatches, save, publish/unpublish, delete page with confirmation dialog, and a live preview derived from the current draft (only active links appear; first 5 plus More toggle).
+- `/dashboard/pages` (`src/components/bio/BioEditor.tsx`): guest/member editor. Loads the page list and the selected page's links from `/api/bio/pages` (or shows the create-page dialog when the principal has no page). Guests choose a Bio username; signed-in members creating with a guest page from the same browser see an explicit Claim guest page action. Supports a page switcher with `used / limit`, title/description editing, avatar mode and upload/remove, add/edit/delete/enable/disable links (max 10), accessible up/down reorder controls, theme preset and curated colour swatches, save, publish/unpublish, password controls, delete page with confirmation dialog, and a live preview derived from the current draft (only active links appear; first 5 plus More toggle).
 - Dashboard/header links expose the editor; the member dashboard shows the Bio page action. Mobile and desktop layouts stack the editor and preview (`lg` two-column sticky preview).
 - `BioThemeControls` exposes all five presets and accessible `aria-pressed` colour swatches.
 
@@ -169,6 +169,7 @@ Because inline styles are blocked by CSP, theme/palette rendering uses static cl
 ## Tests
 
 - `test/bio-phase1.spec.ts`: guest cookie ownership/hash-only storage, isolation, username collisions/races, 10-link enforcement and legacy >10 rows, explicit claim auth/CSRF/atomicity/data preservation/conflicts/concurrency/no cookie clearing.
+- `test/bio-multi-profile.spec.ts`: multi-page creation, tier caps, page-scoped links/avatars/passwords, username reservations, and legacy-route compatibility.
 - `test/bio-db.spec.ts`: migration version/schema, one page per user unique constraint, multiple links per page, FK/cascade behavior, CHECK constraints.
 - `test/bio-api.spec.ts`: authenticated management endpoints, CSRF, ownership isolation, page CRUD/validation, link CRUD/reorder/normalization/limit, unsafe URL/icon rejection, public visibility/privacy/unpublished/unknown/disabled accounts, collision usernames, avatar R2 upload/replace/delete/MIME/size/ownership, rate limiting.
 - `test/bio-unit.spec.ts`: shared guards/palettes, client validation, reorder/preview helpers, safe hosts/destinations, avatar file checks/magic bytes, API client paths/fetch logic.
@@ -180,13 +181,13 @@ Because inline styles are blocked by CSP, theme/palette rendering uses static cl
 - No server-side image resizing/optimization or EXIF stripping/crop pipeline; only bounded raster uploads.
 - Curated palettes/themes are intentionally finite; no arbitrary colour picker/CSS.
 - Reordering uses accessible up/down controls, not drag-and-drop.
-- One bio page per guest browser or member, max 10 links (legacy >10 rows preserved, additions blocked); no per-link click analytics.
+- One bio page per guest browser; member page caps are tier-based: Free 5, Moderator 10, Administrator unlimited. Max 10 links per page for every tier (legacy >10 rows preserved, additions blocked); no per-link click analytics.
 
 ## Phase 2: multi-profile Bio, avatars, passwords
 
-- Guests keep a single Bio page; members can own up to 5 independent pages (`member_bio_pages`). Each page has its own ID, username, profile content, appearance, avatar mode, publish state, password, links/order, and timestamps. Existing member pages were copied from legacy `bio_pages` by migration `0007` with original ID, username, content, links, avatar key, publish state, and timestamps preserved.
+- Guests keep a single Bio page; members can own multiple independent pages (`member_bio_pages`): Free 5, Moderator 10, Administrator unlimited. Each page has its own ID, username, profile content, appearance, avatar mode, publish state, password, links/order, and timestamps. Existing member pages were copied from legacy `bio_pages` by migration `0007` with original ID, username, content, links, avatar key, publish state, and timestamps preserved.
 - Member page creation accepts an explicit `username`; global uniqueness is enforced by `bio_username_reservations` plus DB triggers that abort with `bio_username_taken`/`bio_page_limit_reached` even under concurrent requests. Deleting one page releases only its reservation and grants.
-- Guest claim continues to move the guest page ID with its links/avatar/publish state; if the member already owns 5 pages it returns `409 BIO_PAGE_LIMIT_REACHED` without modifying guest data. The old "already has one member page" block is intentionally removed in Phase 2 because members can own multiple pages.
+- Guest claim continues to move the guest page ID with its links/avatar/publish state; if the member already owns their tier's page cap (Free 5, Moderator 10, Administrator none) it returns `409 BIO_PAGE_LIMIT_REACHED` without modifying guest data. The old "already has one member page" block is intentionally removed in Phase 2 because members can own multiple pages. A role change never deletes or modifies existing pages; it only changes the cap for later creation.
 - Avatars: each member has an independent account avatar (`users.avatar_key`, unlimited updates) and each Bio page selects `avatarMode: "account"` (follows the current account avatar) or `"custom"` (keeps its own R2 object). Custom Bio avatar uploads are limited to one successful update per page per Asia/Bangkok calendar day; failed uploads and mode/account changes do not consume quota. Validation still requires PNG/JPEG/WebP signatures, max 2 MiB, generated object keys, and safe keys.
 - Password protection uses PBKDF2 hashes and 30-minute item-scoped HttpOnly/Secure/SameSite=Lax grant cookies; public profile, profile avatar, unlock, and owner APIs follow the rules in `docs/API.md`. Public metadata, title, description, avatar, and links are withheld until unlock; owners are not blocked by their own public gate.
 - Bio management UI: page switcher showing `used / limit`, create/delete page, page password panel, avatar mode selector, and copy-public-URL action, in addition to the existing profile/appearance/links editor and live preview.

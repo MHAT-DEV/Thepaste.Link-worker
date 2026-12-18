@@ -23,6 +23,8 @@ const USER: AuthUser = {
 	status: 'active',
 	emailVerifiedAt: null,
 	passwordChangedAt: null,
+	mustChangePassword: false,
+	membership: 'free',
 	createdAt: '2026-01-01T00:00:00.000Z',
 };
 

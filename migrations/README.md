@@ -1,6 +1,11 @@
 # D1 migrations
 
-Migrations in this directory are **additive and non-destructive**. Never edit a migration after it has been applied to a remote database; add a new numbered file instead.
+Migrations in this directory are **data-preserving**. Never edit a migration after it has been applied to a remote database; add a new numbered file instead.
+
+Current schema head: **`0012_member_tiers.sql` (schema version 12)**. `app_meta.schema_version` records the head; it is documentation and test metadata, not a runtime feature flag. The Worker never reads it.
+
+> [!NOTE]
+> `0012` replaces one trigger (`DROP TRIGGER` + recreate) and `0007` drops only its own temporary verification table. No migration deletes or rewrites application rows.
 
 ## Files
 
@@ -10,13 +15,19 @@ Migrations in this directory are **additive and non-destructive**. Never edit a 
 - `0004_bio_pages.sql` - Phase 4 additive Link-in-Bio schema: `bio_pages` (one page per member via unique `user_id` FK to `users`, bounded text, hex colour/flag checks), `bio_links` (cascading FK to `bio_pages`, bounded text, sort order/active checks, order/active indexes), and `schema_version = 4`. Existing tables/migrations are untouched.
 - `0005_pastes.sql` - Phase 5 additive pastebin schema: `pastes` (guest/member ownership, guest hash-only identity, content types/visibility/expiry checks, owner/expiry indexes), and `schema_version = 5`.
 - `0006_bio_guest_claim.sql` - Phase 1 Bio completion additive schema: nullable `bio_pages.username` with backfill + partial unique index, `bio_username_reservations` (global account/Bio username reservation with backfill and consistency triggers), `guest_bio_pages`/`guest_bio_links` (guest ownership keyed only by SHA-256 guest cookie hash, one page per guest, cascading links), and `schema_version = 6`. No existing table, column, trigger, or index is dropped or renamed.
+- `0007_phase2_profiles_security.sql` - Expand-only Phase 2 schema: account avatar key, item password hashes/versions, hashed access grants, Bangkok avatar daily counters, and new `member_bio_pages`/`member_bio_links` tables copied from the legacy Bio tables with count/ID verification. See the detailed section below.
+- `0008_appeals_preferences_stats.sql` - Additive theme preferences, `user_roles`, appeals tables, and the maintained `platform_stats` aggregate with triggers. See below.
+- `0009_feedback_centre.sql` - Additive Feedback Centre tables for submissions, comments, labels, votes, status history, revisions, and rate limits. See below.
+- `0010_abuse_identity.sql` - Additive guest abuse-signal history: `guest_identity_registry` (HMAC IP/network pseudonyms, risk score, temporary restriction) and `abuse_events` (append-only HMAC-only audit rows), with bounded lookup indexes and `schema_version = 10`. No existing table, row, trigger, or index is changed.
+- `0011_admin_bootstrap.sql` - Additive administrator bootstrap: `users.must_change_password` default `0`, `admin_bootstrap` single-row permanent guard plus encrypted one-time credentials, `security_audit_events`, a `user_roles(role)` index, and `schema_version = 11`. Existing users, roles, sessions, and content are preserved.
+- `0012_member_tiers.sql` - Replaces only the member Bio page cap trigger with a tier-aware guard (Free 5, Moderator 10, Administrator unlimited) and sets `schema_version = 12`. No user, role, page, link, or content row changes.
 
 ## Rules
 
 - File names use `NNNN_short_description.sql` (for example `0002_auth.sql`).
 - Never drop or rename existing tables, columns, triggers, or indexes in a migration that may run against production.
 - Never touch D1's internal bookkeeping tables.
-- Remote migrations are applied only after explicit approval. Phase 4 does not apply anything remotely; local migration tests only.
+- Remote migrations are applied only after explicit approval. Never run them as part of a documentation, test, or deploy step.
 
 ## Local commands
 
@@ -27,7 +38,7 @@ npx wrangler d1 migrations apply thepaste-db --local
 
 ## Remote commands (approval required)
 
-Do not run these during Phase 4:
+Remote migrations change production state and require explicit approval:
 
 ```powershell
 npx wrangler d1 migrations list thepaste-db --remote
@@ -43,7 +54,7 @@ Additive Phase 2 migration. It never drops or rewrites existing tables or rows:
 - creates `access_grants` (stores only SHA-256 hashes of opaque grant tokens, scoped by item type/id, with expiry and revocation);
 - creates `bio_avatar_daily_updates` keyed by page scope and Asia/Bangkok `YYYY-MM-DD`;
 - creates `member_bio_pages` and `member_bio_links`, copies every existing `bio_pages`/`bio_links` row with its original ID, username, content, ordering, avatar key, publish state, and timestamps, then verifies the row counts and IDs before committing;
-- creates triggers that enforce the five-page member cap (`bio_page_limit_reached`) and global username reservations against the existing `bio_username_reservations` table;
+- creates triggers that enforce the five-page member cap (`bio_page_limit_reached`) and global username reservations against the existing `bio_username_reservations` table; the cap trigger was later replaced by `0012` with tier-aware limits;
 - sets `app_meta.schema_version = '7'`.
 
 Legacy `bio_pages`/`bio_links` tables remain in place during the compatibility window (expand-only). If the migration's verification query fails, the migration aborts instead of silently losing rows. Rollback is a restore from backup; never reverse this migration by deleting the legacy tables.
@@ -70,3 +81,36 @@ Additive Feedback Centre migration; no existing table, row, trigger, or migratio
 - sets `app_meta.schema_version = '9'`.
 
 Rollback is a restore from backup; do not drop tables or delete rows as a rollback strategy. Text Sharing reuses the existing `pastes` schema and routes; the additive migration does not alter existing paste rows. The stats triggers update the aggregate row with a second SQL change, so existing application code treats successful inserts as `changes > 0` rather than exactly `1`.
+
+## 0010_abuse_identity.sql
+
+Additive anti-abuse migration; no existing table, row, trigger, or index is dropped or rewritten:
+
+- creates `guest_identity_registry`, keyed by the existing SHA-256 guest identity hash, with HMAC IP/network pseudonyms, first/last seen timestamps, a bounded risk score/reason, and an optional temporary restriction;
+- creates append-only `abuse_events` with HMAC-only network fields and optional counter-only JSON details (never raw IPs, cookies, user agents, destinations, or content);
+- adds indexes for network/IP recency, active restrictions, and abuse-event retention queries;
+- sets `app_meta.schema_version = '10'`.
+
+The previous Worker version ignores the new tables, so the safe sequence is: apply `0010` (expand), verify the schema, then deploy the new Worker. Registry history starts lazily on the next successful creation; existing cookies and ownership rows are unchanged. Rollback to the previous Worker version is safe because it never reads the new tables. Do not use table drops or row deletion as rollback.
+
+## 0011_admin_bootstrap.sql
+
+Additive administrator bootstrap migration; no existing table, row, trigger, or index is dropped or rewritten:
+
+- adds `users.must_change_password` with default `0`, so every existing account keeps its current behavior;
+- adds the `user_roles(role)` lookup index;
+- creates single-row `admin_bootstrap`, which permanently records `pending`, `claimed`, or `existing` state and stores only AES-GCM-encrypted one-time credentials;
+- creates credential-free `security_audit_events` for bootstrap and password-change events;
+- sets `app_meta.schema_version = '11'`.
+
+Apply `0011` before deploying the Worker that reads the new column/tables. The previous Worker remains compatible with the expanded schema and is a safe rollback target. Never recreate a claimed bootstrap or overwrite an existing administrator; see [docs/ADMIN.md](../docs/ADMIN.md).
+
+## 0012_member_tiers.sql
+
+Data-preserving trigger replacement; no table, column, index, or row is dropped:
+
+- drops and recreates only `trg_member_bio_pages_limit`;
+- Free Members keep the existing 5-page cap, Moderators (`reviewer`) receive 10, and Administrators are not capped;
+- sets `app_meta.schema_version = '12'`.
+
+The Worker also checks the live tier before every create/claim, so mixed-version rollout is safe: the previous Worker keeps the 5-page application cap while the new trigger can only be more permissive for elevated roles. Rollback to the previous Worker does not remove pages and simply restores the 5-page application cap. Existing pages are never deleted or rewritten when a role changes.

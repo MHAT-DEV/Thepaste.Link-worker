@@ -6,7 +6,7 @@
 4. Optionally set a page password between 8 and 128 characters.
 5. Confirm creation.
 
-Guest limits are **1 Bio Page**; member limits are **5 Bio Pages**. If you already reached the limit, delete a page before creating another.
+Guest limits are **1 Bio Page**. Member limits are **5** (FREE), **10** (MOD), and unlimited (ADMIN). If you already reached your limit, delete a page before creating another.
 
 The public address is `/u/:username`. Member pages use the member username; guest pages use the Bio username chosen at creation.
 

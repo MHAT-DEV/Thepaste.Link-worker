@@ -9,6 +9,7 @@ export const RESERVED_ROOT_SEGMENTS = [
 	'assets',
 	'login',
 	'register',
+	'change-password',
 	'dashboard',
 	'admin',
 	'p',

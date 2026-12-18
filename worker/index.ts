@@ -1,5 +1,6 @@
 import { API_ERROR_CODES } from '../src/shared/api';
 import { isApiPath } from '../src/shared/routing';
+import { ensureInitialAdmin } from './admin/bootstrap';
 import { ApiProblem } from './http/problem';
 import { failureResponse } from './http/response';
 import { applySecurityHeaders } from './http/security';
@@ -7,6 +8,7 @@ import { handleApiRequest } from './routes/api';
 import { serveAssetFallback } from './routes/assets';
 import { handleLegacyRoute } from './routes/legacy';
 import { handleShortLinkRoute } from './routes/redirect';
+import { handleSeoRoute } from './routes/seo';
 
 async function route(
 	request: Request,
@@ -16,9 +18,16 @@ async function route(
 ): Promise<Response> {
 	const url = new URL(request.url);
 
+	// One-time, D1-guarded initial administrator check. The result is cached
+	// per isolate; concurrent isolates are serialized by the bootstrap batch.
+	await ensureInitialAdmin(env);
+
 	if (isApiPath(url.pathname)) {
 		return handleApiRequest(request, env, requestId);
 	}
+
+	const seoResponse = handleSeoRoute(request, requestId);
+	if (seoResponse !== null) return seoResponse;
 
 	const legacyResponse = handleLegacyRoute(url);
 	if (legacyResponse !== null) {

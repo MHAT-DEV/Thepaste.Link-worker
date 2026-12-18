@@ -31,6 +31,7 @@ The matrix is written before implementation and is verified against the built ap
 		"!/login/*",
 		"!/register",
 		"!/register/*",
+		"!/change-password",
 		"!/dashboard",
 		"!/dashboard/*",
 		"!/admin",
@@ -72,9 +73,10 @@ Cloudflare's routing rules for this configuration:
 | `GET /theme-init.js` | No (`!/theme-init.js`) | Static Assets | Pre-paint theme initializer |
 | `GET /login` | No (`!/login`, `!/login/*`) | Static Assets SPA fallback | SPA shell; React login page |
 | `GET /register` | No (`!/register`, `!/register/*`) | Static Assets SPA fallback | SPA shell; React registration page |
+| `GET /change-password` | No (`!/change-password`) | Static Assets SPA fallback | SPA shell; mandatory initial-admin password change |
 | `GET /links` and `/links/*` | No (`!/links`, `!/links/*`) | Static Assets SPA fallback | SPA shell; React guest/member link manager |
-| `GET /dashboard` and `/dashboard/*` | No (`!/dashboard`, `!/dashboard/*`) | Static Assets SPA fallback | SPA shell; protected dashboard/links/pastes plus the guest/member `/dashboard/pages` Bio editor |
-| `GET /admin` and `/admin/*` | No (`!/admin`, `!/admin/*`) | Static Assets SPA fallback | SPA shell; React not-found |
+| `GET /dashboard` and `/dashboard/*` | No (`!/dashboard`, `!/dashboard/*`) | Static Assets SPA fallback | SPA shell; protected overview, links, pastes, Bio pages, usage, settings, security, feedback, plus permission-gated moderation, reports, system, system/users, and system/audit |
+| `GET /admin` and `/admin/*` | No (`!/admin`, `!/admin/*`) | Static Assets SPA fallback | SPA shell; legacy paths redirect to `/dashboard/system`. System management lives inside the protected unified dashboard. |
 | `GET /p/:pasteId` | No (`!/p/*`) | Static Assets SPA fallback | SPA shell; public Text Sharing viewer loads `GET /api/pastes/:id` |
 | `GET /u/:username` | No (`!/u/*`) | Static Assets SPA fallback | SPA shell; public Link-in-Bio page loads `GET /api/bio/:username` (home for `/u/:username`) |
 | `GET /docs` and `/docs/*` | No (`!/docs`, `!/docs/*`) | Static Assets SPA fallback | SPA shell; bilingual documentation centre with wiki layout, search, FAQ, and article routes |
@@ -84,7 +86,19 @@ Cloudflare's routing rules for this configuration:
 | `GET /@:username` | Yes (no exemption) | Worker, then `ASSETS` fallback | Not a profile route; no route/alias to `/u/:username` (Cloudflare asset fallback may 307-encode `@` to `/%40username`) |
 | `GET /api/health` | Yes (`/*`, no negative) | Worker | `200` JSON success envelope |
 | `POST /api/health` | Yes | Worker | `405` JSON error with `Allow: GET` |
-| `/api/auth/*` | Yes | Worker | Phase 2 auth JSON endpoints (CSRF + JSON required) |
+| `GET /sitemap.xml`, `GET /robots.txt` | Yes (`/*`, no negative) | Worker SEO route | Cached XML sitemap / crawler policy; never resolved as a short code |
+| `HEAD /sitemap.xml`, `HEAD /robots.txt` | Yes | Worker SEO route | Same headers as `GET`, empty body |
+| `POST /sitemap.xml`, `POST /robots.txt` | Yes | Worker SEO route | Plain `405` with `Allow: GET, HEAD` |
+| `GET /llms.txt`, `GET /.well-known/ard.json` | Yes (`/*`, no negative) | Worker discovery route | UTF-8 Markdown agent guide / ARD JSON manifest; never SPA fallback |
+| `HEAD /llms.txt`, `HEAD /.well-known/ard.json` | Yes | Worker discovery route | Same headers as `GET`, empty body |
+| `POST /llms.txt`, `POST /.well-known/ard.json` | Yes | Worker discovery route | Plain `405` with `Allow: GET, HEAD` |
+| Other `/.well-known/*`, `/llms.txt/*` | Yes | Worker discovery route | Plain `404`, never SPA HTML |
+| `/api/auth/*` | Yes | Worker | Auth JSON endpoints (CSRF + JSON required); a mandatory initial-password session may only use me/logout/password |
+| `/api/admin/status` | Yes | Worker | Admin-role status; no credentials |
+| `/api/admin/bootstrap/claim` | Yes | Worker | Rate-limited one-time initial credential claim requiring `X-Admin-Bootstrap-Secret` |
+| `/api/admin/users` | Yes | Worker | Administrator-only user search; requires `users.read` |
+| `/api/admin/users/:id/membership` | Yes | Worker | Administrator-only promote/demote; requires `users.manage_roles`, CSRF, no self-change |
+| `/api/admin/audit` | Yes | Worker | Administrator-only credential-free audit list; requires `audit.read` |
 | `/api/links`, `/api/links/quota`, `/api/links/:id` | Yes | Worker | Phase 3 link CRUD/quota JSON endpoints (ownership scoped) |
 | `/api/preferences/language` | Yes | Worker | Phase 3 member language preference GET/PUT |
 | `/api/bio/*` (management + `POST /api/bio/claim`) | Yes | Worker | Guest/member Bio page/link/avatar JSON endpoints plus explicit guest-to-member claim (CSRF + cookie ownership) |
@@ -109,6 +123,7 @@ These first path segments are reserved for the application and must never be iss
 - `assets`
 - `login`
 - `register`
+- `change-password`
 - `dashboard`
 - `admin`
 - `links` (guest/member link manager)
@@ -136,7 +151,7 @@ Short-code generation and custom-alias validation reject this reserved list in c
 3. Add the route to this matrix and add a preview routing check.
 4. Register the route in React Router.
 
-Nested SPA routes under `/dashboard` or `/admin` are already covered by their parent exclusions. New public top-level routes such as `/about` are not covered automatically because root-level single segments are the short-link namespace.
+Nested SPA routes under `/dashboard` or the legacy `/admin` redirect are already covered by their parent exclusions. New public top-level routes such as `/about` are not covered automatically because root-level single segments are the short-link namespace.
 
 ## Static asset rules
 
@@ -174,7 +189,7 @@ After `npm run build` and `npm run preview`:
 - Public aggregate statistics load from `GET /api/public/stats`; `/api/health` remains Worker-handled for internal monitoring and automated checks, while the homepage no longer shows a user-facing System Status widget.
 - Link-in-bio pages use `/u/:username` instead of `/@:username`. During preview verification, Cloudflare Static Assets answered `GET /@demo` with a `307` redirect to `/%40demo`; the encoded path then missed the `!/@*` exclusion and invoked the Worker. The `/u/*` prefix avoids the redirect and keeps the route asset-first.
 - Phase 2 adds the root-level Worker action `POST /:code/unlock` (matched alongside `/:code` and `/:code/go`). Because `/:code/unlock` is not an asset-first exclusion, Static Assets cannot bypass the password gate; `run_worker_first` already routes root paths to the Worker before SPA fallback. `/:code` never leaks the destination in HTML.
-- `/api/auth/avatar`, `/api/bio/pages/*`, and password unlock APIs are under `/api/*`, so they are always Worker-handled. SPA legacy routes `/links`, `/pastes`, `/dashboard/*`, `/u/*`, `/p/*` remain asset-first exclusions; `/dashboard` renders the unified dashboard and `/dashboard/settings` the settings page.
+- `/api/auth/avatar`, `/api/bio/pages/*`, and password unlock APIs are under `/api/*`, so they are always Worker-handled. SPA legacy routes `/links`, `/pastes`, `/dashboard/*`, `/u/*`, `/p/*` remain asset-first exclusions; `/dashboard` renders the unified dashboard, with member sections plus permission-gated moderation and System Management routes; `/admin` is only a legacy redirect.
 - Every new top-level SPA route needs a matching negative pattern. The matrix and tests are the guard against accidentally routing a SPA page through the Worker or a short code into the SPA shell.
 - Short-code resolution runs before `env.ASSETS.fetch` only for single-segment lowercase candidates. Workers invoked for unknown nested paths still add one Worker request for that unknown path; normal SPA routes and static assets remain asset-first.
 - Short-code redirects and plain 404s are Worker responses, so they include `X-Request-Id` and Worker security headers; they are never cached (`Cache-Control: no-store`).

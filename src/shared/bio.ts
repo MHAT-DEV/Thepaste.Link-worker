@@ -6,11 +6,21 @@
 
 import { AUTH_USERNAME_MAX_LENGTH, AUTH_USERNAME_MIN_LENGTH } from './auth';
 import { normalizeDestinationUrl } from './links';
+import { scaleMemberLimit, type MemberTier } from './membership';
 
 export const BIO_PAGE_TITLE_MAX_LENGTH = 80;
 
 /** Member and guest Bio page caps. Enforced by the Worker and by D1. */
 export const BIO_PAGE_LIMITS = { guest: 1, member: 5 } as const;
+
+/** Member Bio page caps: Free 5, Moderator 10, Administrator unlimited. */
+export function getBioPageLimit(
+	accountType: 'guest' | 'member',
+	membership: MemberTier = 'free',
+): number | null {
+	if (accountType === 'guest') return BIO_PAGE_LIMITS.guest;
+	return scaleMemberLimit(BIO_PAGE_LIMITS.member, membership);
+}
 export const BIO_PAGE_DESCRIPTION_MAX_LENGTH = 280;
 export const BIO_LINK_TITLE_MAX_LENGTH = 80;
 export const BIO_LINK_URL_MAX_LENGTH = 2048;
@@ -188,7 +198,8 @@ export interface BioPageData {
 export interface BioPageListData {
 	accountType: 'guest' | 'member';
 	pages: BioPageData[];
-	limit: number;
+	/** Null means unlimited (Administrator). */
+	limit: number | null;
 	used: number;
 }
 
@@ -333,7 +344,7 @@ export function isBioPageListData(value: unknown): value is BioPageListData {
 		(value.accountType === 'guest' || value.accountType === 'member') &&
 		Array.isArray(value.pages) &&
 		value.pages.every(isBioPageData) &&
-		typeof value.limit === 'number' &&
+		(value.limit === null || typeof value.limit === 'number') &&
 		typeof value.used === 'number'
 	);
 }

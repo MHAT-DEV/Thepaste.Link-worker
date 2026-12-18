@@ -2,7 +2,7 @@
 
 | Item | Guest | Member |
 | --- | --- | --- |
-| Bio Pages | 1 | 5 |
+| Bio Pages | 1 | FREE 5 · MOD 10 · ADMIN unlimited |
 | Links per page | 10 | 10 |
 | Active links shown before More | 5 | 5 |
 | Public address | `/u/:bioUsername` | `/u/:memberUsername` |
@@ -14,7 +14,7 @@
 
 ## Multiple profiles and link management
 
-Members can maintain up to five separate Bio Pages, each with its own username, profile details, links, theme, avatar source, password, and publish state. Guests have one page.
+Members can maintain multiple Bio Pages depending on tier: **5** for FREE, **10** for MOD, and unlimited for ADMIN. Each page has its own username, profile details, links, theme, avatar source, password, and publish state. Guests have one page.
 
 Links can be added, edited, reordered, hidden, and deleted from the editor. Hidden links and links beyond the active set never appear on the public profile. The public page shows the first five active links and a **More** toggle for additional active links.
 

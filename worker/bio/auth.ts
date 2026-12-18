@@ -1,16 +1,21 @@
 import { API_ERROR_CODES } from '../../src/shared/api';
 import { AUTH_COOKIE_NAMES } from '../../src/shared/auth';
 import { GUEST_COOKIE_NAME, isGuestToken } from '../../src/shared/links';
+import type { MemberTier } from '../../src/shared/membership';
 import { cookieHeaders, readCookie, serializeClearedSessionCookie } from '../auth/cookies';
 import { lookupSession } from '../auth/sessions';
 import { generateToken, sha256Hex } from '../auth/tokens';
 import { ApiProblem } from '../http/problem';
-import { serializeGuestCookie } from '../links/identity';
+import { serializeGuestCookie, type PrincipalOptions } from '../links/identity';
+import { deriveRequestSignals } from '../abuse/signals';
+import { registerGuestIdentity } from '../abuse/service';
 
 export interface BioOwner {
 	ownerType: 'member' | 'guest';
 	userId: string | null;
 	guestKeyHash: string | null;
+	/** Current member tier; null for guests. */
+	membership?: MemberTier | null;
 	/** Selected member Bio page. Null selects the oldest page (legacy routes). */
 	pageId?: string | null;
 }
@@ -20,6 +25,9 @@ export interface BioPrincipal extends BioOwner {
 	guestCookie: string | null;
 	/** Stable rate-limit key: `user:<id>` for members, `guest:<sha256>` for guests. */
 	rateLimitKey: string;
+	/** HMAC pseudonyms for the request network; null for members. */
+	ipKey: string | null;
+	networkKey: string | null;
 }
 
 export function bioOwner(principal: BioOwner): BioOwner {
@@ -27,6 +35,7 @@ export function bioOwner(principal: BioOwner): BioOwner {
 		ownerType: principal.ownerType,
 		userId: principal.userId,
 		guestKeyHash: principal.guestKeyHash,
+		membership: principal.membership ?? null,
 		pageId: principal.pageId ?? null,
 	};
 }
@@ -44,8 +53,9 @@ export function bioPrincipalCookies(principal: BioPrincipal): string[] {
 export async function resolveBioPrincipal(
 	db: D1Database,
 	request: Request,
-	nowMs = Date.now(),
+	options: PrincipalOptions = {},
 ): Promise<BioPrincipal> {
+	const nowMs = options.nowMs ?? Date.now();
 	const session = await lookupSession(db, request, nowMs);
 
 	if (session.status === 'disabled') {
@@ -59,11 +69,15 @@ export async function resolveBioPrincipal(
 			ownerType: 'member',
 			userId: session.user.id,
 			guestKeyHash: null,
+			membership: session.user.membership,
 			guestCookie: null,
 			rateLimitKey: `user:${session.user.id}`,
+			ipKey: null,
+			networkKey: null,
 		};
 	}
 
+	const signals = await deriveRequestSignals(request, options.env);
 	const existingToken = readCookie(request, GUEST_COOKIE_NAME);
 	if (existingToken !== null && isGuestToken(existingToken)) {
 		const guestKeyHash = await sha256Hex(existingToken);
@@ -71,19 +85,24 @@ export async function resolveBioPrincipal(
 			ownerType: 'guest',
 			userId: null,
 			guestKeyHash,
+			membership: null,
 			guestCookie: null,
 			rateLimitKey: `guest:${guestKeyHash}`,
+			...signals,
 		};
 	}
 
 	const token = generateToken(32);
 	const guestKeyHash = await sha256Hex(token);
+	await registerGuestIdentity(db, { guestKeyHash, ...signals, nowMs });
 	return {
 		ownerType: 'guest',
 		userId: null,
 		guestKeyHash,
+		membership: null,
 		guestCookie: serializeGuestCookie(token),
 		rateLimitKey: `guest:${guestKeyHash}`,
+		...signals,
 	};
 }
 

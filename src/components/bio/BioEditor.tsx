@@ -67,7 +67,7 @@ import {
 	BIO_LINK_URL_MAX_LENGTH,
 	BIO_LINKS_MAX,
 	BIO_PAGE_DESCRIPTION_MAX_LENGTH,
-	BIO_PAGE_LIMITS,
+	getBioPageLimit,
 	BIO_PAGE_TITLE_MAX_LENGTH,
 	type BioAvatarMode,
 	type BioLinkData,
@@ -152,8 +152,8 @@ export function BioEditor({ initialData }: BioEditorProps) {
 	);
 	const [reloadKey, setReloadKey] = useState(0);
 	const [pages, setPages] = useState<BioPageData[]>(initialData ? [initialData.page] : []);
-	const [pageLimit, setPageLimit] = useState<number>(
-		BIO_PAGE_LIMITS[isMember ? 'member' : 'guest'],
+	const [pageLimit, setPageLimit] = useState<number | null>(
+		getBioPageLimit(isMember ? 'member' : 'guest', auth?.user?.membership ?? 'free'),
 	);
 	const showCreateUsernameField = !isMember || pages.length > 0;
 	const [createModalOpen, setCreateModalOpen] = useState(false);
@@ -914,7 +914,7 @@ export function BioEditor({ initialData }: BioEditorProps) {
 								setCreateError(null);
 								setCreateModalOpen(true);
 							}}
-							disabled={creating || pages.length >= pageLimit}
+							disabled={creating || (pageLimit !== null && pages.length >= pageLimit)}
 							className={`${primaryActionClass} min-h-11 disabled:cursor-not-allowed disabled:opacity-50`}
 						>
 							<Plus className="mr-2 size-4" aria-hidden="true" />
@@ -1326,7 +1326,7 @@ export function BioEditor({ initialData }: BioEditorProps) {
 						>
 							{t('bio.editor.pages.heading', {
 								used: pages.length,
-								limit: pageLimit,
+								limit: pageLimit ?? t('membership.unlimited'),
 							})}
 						</h2>
 						<button
@@ -1336,7 +1336,7 @@ export function BioEditor({ initialData }: BioEditorProps) {
 								setCreateError(null);
 								setCreateModalOpen(true);
 							}}
-							disabled={pages.length >= pageLimit}
+							disabled={pageLimit !== null && pages.length >= pageLimit}
 							className={`${secondaryButtonClass} disabled:cursor-not-allowed disabled:opacity-50`}
 						>
 							<Plus className="size-4" aria-hidden="true" />
@@ -1368,7 +1368,7 @@ export function BioEditor({ initialData }: BioEditorProps) {
 							);
 						})}
 					</ul>
-					{pages.length >= pageLimit ? (
+					{pageLimit !== null && pages.length >= pageLimit ? (
 						<p className="mt-3 text-sm text-muted">
 							{t('bio.editor.pages.limitReached', { limit: pageLimit })}
 						</p>
@@ -1481,6 +1481,7 @@ export function BioEditor({ initialData }: BioEditorProps) {
 												alt={t('bio.editor.avatar.previewAlt')}
 												width={64}
 												height={64}
+												loading="lazy"
 												decoding="async"
 												className="size-full object-cover"
 												onError={() => setAvatarPreviewFailed(true)}

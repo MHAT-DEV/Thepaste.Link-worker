@@ -5,6 +5,7 @@ import { ApiProblem, methodNotAllowed, validationProblem } from '../http/problem
 import { successResponse } from '../http/response';
 import { readJsonBody, VALIDATION_CODES } from '../http/validation';
 import { principalCookies, resolveLinkPrincipal } from '../links/identity';
+import { enforceGuestCreationRestriction, markGuestIdentityActivity } from '../abuse/service';
 import {
 	PASTE_ID_PATTERN,
 	PASTE_LIMITS,
@@ -60,11 +61,16 @@ async function handleCreate(
 	requestId: string,
 ): Promise<Response> {
 	validateCsrf(request);
-	const principal = await resolveLinkPrincipal(env.DB, request);
+	const principal = await resolveLinkPrincipal(env.DB, request, { env });
+	await enforceGuestCreationRestriction(env.DB, request, env, principal.guestKeyHash);
 	const body = await readJsonBody(request, { maxBytes: PASTE_MAX_JSON_BYTES });
-	const payload = parseCreatePastePayload(body, { accountType: principal.accountType });
-	await enforcePasteRateLimit(env.DB, 'create', principal, request);
+	const payload = parseCreatePastePayload(body, {
+		accountType: principal.accountType,
+		membership: principal.membership ?? 'free',
+	});
+	await enforcePasteRateLimit(env.DB, 'create', principal, request, env);
 	const data = await createPaste(env.DB, principal, payload);
+	await markGuestIdentityActivity(env.DB, principal);
 	return successResponse(data, requestId, {
 		status: 201,
 		headers: cookieHeaders(principalCookies(principal)),
@@ -78,7 +84,7 @@ async function handleList(
 	url: URL,
 ): Promise<Response> {
 	const search = parseSearchTerm(url);
-	const principal = await resolveLinkPrincipal(env.DB, request);
+	const principal = await resolveLinkPrincipal(env.DB, request, { env });
 	const pastes = await listOwnedPastes(env.DB, principal, search ? { search } : {});
 	const data: PasteListData = { accountType: principal.accountType, pastes };
 	return successResponse(data, requestId, {
@@ -109,10 +115,13 @@ async function handleUpdate(
 	id: string,
 ): Promise<Response> {
 	validateCsrf(request);
-	const principal = await resolveLinkPrincipal(env.DB, request);
+	const principal = await resolveLinkPrincipal(env.DB, request, { env });
 	const body = await readJsonBody(request, { maxBytes: PASTE_MAX_JSON_BYTES });
-	const payload = parseUpdatePastePayload(body, { accountType: principal.accountType });
-	await enforcePasteRateLimit(env.DB, 'mutate', principal, request);
+	const payload = parseUpdatePastePayload(body, {
+		accountType: principal.accountType,
+		membership: principal.membership ?? 'free',
+	});
+	await enforcePasteRateLimit(env.DB, 'mutate', principal, request, env);
 	const data = await updatePaste(env.DB, principal, id, payload);
 	return successResponse(data, requestId, {
 		headers: cookieHeaders(principalCookies(principal)),
@@ -126,8 +135,8 @@ async function handleDelete(
 	id: string,
 ): Promise<Response> {
 	validateCsrf(request);
-	const principal = await resolveLinkPrincipal(env.DB, request);
-	await enforcePasteRateLimit(env.DB, 'mutate', principal, request);
+	const principal = await resolveLinkPrincipal(env.DB, request, { env });
+	await enforcePasteRateLimit(env.DB, 'mutate', principal, request, env);
 	await deletePaste(env.DB, principal, id);
 	const data: DeletePasteData = { deleted: true, id };
 	return successResponse(data, requestId, {

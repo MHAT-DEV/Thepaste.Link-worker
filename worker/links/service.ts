@@ -77,12 +77,14 @@ export function buildQuotaExceededProblem(
 	used: number,
 	nowMs: number,
 ): ApiProblem {
+	const dailyLimit = principal.dailyLimit;
+	if (dailyLimit === null) throw new ApiProblem(500, API_ERROR_CODES.INTERNAL_ERROR);
 	const { quotaDate, resetAt } = getQuotaWindow(nowMs);
 	const retryAfter = Math.max(1, Math.ceil((Date.parse(resetAt) - nowMs) / 1000));
 	return new ApiProblem(429, API_ERROR_CODES.DAILY_QUOTA_EXCEEDED, {
 		params: {
 			accountType: principal.accountType,
-			dailyLimit: principal.dailyLimit,
+			dailyLimit,
 			used,
 			remaining: 0,
 			quotaDate,
@@ -104,11 +106,14 @@ export async function getQuotaInfo(
 		.bind(principal.quotaKey, quotaDate)
 		.first<{ used_count: number }>();
 	const used = row?.used_count ?? 0;
+	const dailyLimit = principal.dailyLimit;
 	return {
 		accountType: principal.accountType,
-		dailyLimit: principal.dailyLimit,
+		membership: principal.membership,
+		dailyLimit,
 		used,
-		remaining: Math.max(0, principal.dailyLimit - used),
+		remaining: dailyLimit === null ? null : Math.max(0, dailyLimit - used),
+		unlimited: dailyLimit === null,
 		quotaDate,
 		resetAt,
 	};
@@ -127,6 +132,8 @@ export async function createShortLink(
 	const generateCode = options.generateCode ?? (() => generateShortCode());
 	const maxAttempts = input.alias ? 1 : SHORT_CODE_MAX_GENERATION_ATTEMPTS;
 
+	const dailyLimit = principal.dailyLimit;
+	const unlimited = dailyLimit === null;
 	const insertQuotaStmt = db.prepare(
 		`INSERT OR IGNORE INTO daily_link_quotas
 			(quota_key, quota_date, account_type, used_count, updated_at, last_token)
@@ -136,7 +143,7 @@ export async function createShortLink(
 		`UPDATE daily_link_quotas
 		 SET used_count = used_count + 1, updated_at = ?, last_token = ?
 		 WHERE quota_key = ? AND quota_date = ?
-		   AND used_count < ?
+		   ${unlimited ? '' : 'AND used_count < ?'}
 		   AND NOT EXISTS (SELECT 1 FROM short_links WHERE code = ?)`,
 	);
 	const insertLinkStmt = db.prepare(
@@ -146,7 +153,8 @@ export async function createShortLink(
 		 SELECT ?, ?, ?, ?, ?, ?, 'active', ?, ?, ?, 0, ?
 		 WHERE EXISTS (
 			SELECT 1 FROM daily_link_quotas
-			WHERE quota_key = ? AND quota_date = ? AND last_token = ? AND used_count <= ?
+			WHERE quota_key = ? AND quota_date = ? AND last_token = ?
+			  ${unlimited ? '' : 'AND used_count <= ?'}
 		 )
 		 AND NOT EXISTS (SELECT 1 FROM short_links WHERE code = ?)`,
 	);
@@ -165,7 +173,7 @@ export async function createShortLink(
 				token,
 				principal.quotaKey,
 				quotaDate,
-				principal.dailyLimit,
+				...(dailyLimit === null ? [] : [dailyLimit]),
 				code,
 			),
 			insertLinkStmt.bind(
@@ -182,7 +190,7 @@ export async function createShortLink(
 				principal.quotaKey,
 				quotaDate,
 				token,
-				principal.dailyLimit,
+				...(dailyLimit === null ? [] : [dailyLimit]),
 				code,
 			),
 		]);
@@ -214,13 +222,15 @@ export async function createShortLink(
 			continue;
 		}
 
-		const quotaRow = await db
-			.prepare('SELECT used_count FROM daily_link_quotas WHERE quota_key = ? AND quota_date = ? LIMIT 1')
-			.bind(principal.quotaKey, quotaDate)
-			.first<{ used_count: number }>();
-		const used = quotaRow?.used_count ?? 0;
-		if (used >= principal.dailyLimit) {
-			throw buildQuotaExceededProblem(principal, used, nowMs);
+		if (dailyLimit !== null) {
+			const quotaRow = await db
+				.prepare('SELECT used_count FROM daily_link_quotas WHERE quota_key = ? AND quota_date = ? LIMIT 1')
+				.bind(principal.quotaKey, quotaDate)
+				.first<{ used_count: number }>();
+			const used = quotaRow?.used_count ?? 0;
+			if (used >= dailyLimit) {
+				throw buildQuotaExceededProblem(principal, used, nowMs);
+			}
 		}
 	}
 

@@ -8,17 +8,10 @@ import { fetchPaste, normalizeApiError, unlockPaste } from '../lib/api';
 import { buttonClass } from '../lib/ui';
 import { PasswordGate } from '../components/PasswordGate';
 import { StatusSheet } from '../components/ui/StatusSheet';
+import { applyDocumentMetadata, browserSeoDocument, buildPasteMetadata } from '../lib/seo';
 import { API_ERROR_CODES, type ApiErrorParams } from '../shared/api';
 import type { PasteData } from '../shared/pastes';
-
-type BrowserDocument = {
-	title: string;
-	querySelector(selector: string): { setAttribute(name: string, value: string): void } | null;
-};
-
-function browserDocument(): BrowserDocument | null {
-	return (globalThis as { document?: BrowserDocument }).document ?? null;
-}
+import { seoLanguageFromTag } from '../shared/seo';
 
 type PasteState =
 	| { status: 'loading'; id: string }
@@ -88,35 +81,22 @@ export function PublicPastePage({ initialPaste, initialStatus }: PublicPastePage
 	}, [pasteId, reloadKey, initialPaste, initialStatus]);
 
 	useEffect(() => {
-		const doc = browserDocument();
+		const doc = browserSeoDocument();
 		if (!doc) return;
-		const meta = doc.querySelector('meta[name="description"]');
-		if (state.status === 'ready') {
-			const title = state.paste.title.trim().length > 0
-				? state.paste.title.trim()
-				: t('pastes.viewer.untitled');
-			doc.title = `${title} - thePaste.link`;
-			meta?.setAttribute('content', t('pastes.viewer.metaDescription', { title }));
-			return;
-		}
-		if (state.status === 'loading') {
-			doc.title = t('pastes.viewer.loadingTitle');
-			meta?.setAttribute('content', t('pastes.viewer.loading'));
-			return;
-		}
-		if (state.status === 'notFound') {
-			doc.title = `${t('pastes.viewer.notFoundTitle')} - thePaste.link`;
-			meta?.setAttribute('content', t('pastes.viewer.notFoundBody'));
-			return;
-		}
-		if (state.status === 'expired') {
-			doc.title = `${t('pastes.viewer.expiredTitle')} - thePaste.link`;
-			meta?.setAttribute('content', t('pastes.viewer.expiredBody'));
-			return;
-		}
-		doc.title = `${t('pastes.viewer.errorTitle')} - thePaste.link`;
-		meta?.setAttribute('content', t('pastes.viewer.errorTitle'));
-	}, [state, t, i18n.resolvedLanguage]);
+		const language = seoLanguageFromTag(i18n.resolvedLanguage ?? i18n.language);
+		applyDocumentMetadata(
+			doc,
+			buildPasteMetadata(
+				{
+					id: pasteId,
+					status: state.status,
+					paste: state.status === 'ready' ? state.paste : undefined,
+				},
+				t,
+				language,
+			),
+		);
+	}, [state, t, i18n.resolvedLanguage, i18n.language, pasteId]);
 
 	const effectiveState: PasteState =
 		state.id === pasteId || (!pasteId && state.status !== 'loading')

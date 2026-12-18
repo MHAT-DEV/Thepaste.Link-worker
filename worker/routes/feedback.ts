@@ -158,11 +158,11 @@ function parseListQuery(url: URL): ParsedListQuery {
 
 async function handleCreate(request: Request, env: Env, requestId: string): Promise<Response> {
 	validateCsrf(request);
-	const actor = await resolveFeedbackActor(env.DB, request, { mintGuest: true });
+	const actor = await resolveFeedbackActor(env.DB, request, { mintGuest: true, env });
 	if (!actor) throw new ApiProblem(500, API_ERROR_CODES.INTERNAL_ERROR);
 	const body = await readJsonBody(request, { maxBytes: FEEDBACK_JSON_MAX_BYTES });
 	const payload = parseCreateFeedbackPayload(body);
-	await enforceFeedbackRateLimit(env.DB, 'create', actor.principal, request);
+	await enforceFeedbackRateLimit(env.DB, 'create', actor.principal, request, env);
 	const data = await createFeedback(env.DB, actor.principal, payload);
 	return successResponse(data, requestId, {
 		status: 201,
@@ -236,7 +236,7 @@ async function handleUpdate(
 	if (!actor) throw new ApiProblem(404, API_ERROR_CODES.FEEDBACK_NOT_FOUND);
 	const body = await readJsonBody(request, { maxBytes: FEEDBACK_JSON_MAX_BYTES });
 	const payload = parseUpdateFeedbackPayload(body);
-	await enforceFeedbackRateLimit(env.DB, 'edit', actor.principal, request);
+	await enforceFeedbackRateLimit(env.DB, 'edit', actor.principal, request, env);
 	const data = await updateFeedbackByOwner(env.DB, actor.principal, reference, payload);
 	return successResponse(data, requestId, {
 		headers: { 'Cache-Control': 'no-store' },
@@ -250,11 +250,11 @@ async function handleComment(
 	requestId: string,
 ): Promise<Response> {
 	validateCsrf(request);
-	const actor = await resolveFeedbackActor(env.DB, request, { mintGuest: true });
+	const actor = await resolveFeedbackActor(env.DB, request, { mintGuest: true, env });
 	if (!actor) throw new ApiProblem(500, API_ERROR_CODES.INTERNAL_ERROR);
 	const body = await readJsonBody(request, { maxBytes: FEEDBACK_JSON_MAX_BYTES });
 	const payload = parseFeedbackCommentPayload(body);
-	await enforceFeedbackRateLimit(env.DB, 'comment', actor.principal, request);
+	await enforceFeedbackRateLimit(env.DB, 'comment', actor.principal, request, env);
 	const data = await addFeedbackComment(env.DB, actor, reference, payload);
 	return successResponse(data, requestId, {
 		status: 201,
@@ -270,9 +270,9 @@ async function handleVote(
 	vote: boolean,
 ): Promise<Response> {
 	validateCsrf(request);
-	const actor = await resolveFeedbackActor(env.DB, request, { mintGuest: true });
+	const actor = await resolveFeedbackActor(env.DB, request, { mintGuest: true, env });
 	if (!actor) throw new ApiProblem(500, API_ERROR_CODES.INTERNAL_ERROR);
-	await enforceFeedbackRateLimit(env.DB, 'vote', actor.principal, request);
+	await enforceFeedbackRateLimit(env.DB, 'vote', actor.principal, request, env);
 	const data = await setFeedbackVote(env.DB, actor.principal, reference, vote);
 	return successResponse(data, requestId, {
 		headers: withCookiesAndNoStore(principalCookies(actor.principal)),
@@ -308,6 +308,7 @@ async function handleReviewerTransition(
 		'reviewerMutation',
 		{ quotaKey: `reviewer:${reviewer.userId}` },
 		request,
+		env,
 	);
 	await applyFeedbackReviewerUpdate(env.DB, reviewer, reference, payload);
 	const data = await getFeedbackDetail(env.DB, reference, {

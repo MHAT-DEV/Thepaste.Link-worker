@@ -1,7 +1,9 @@
 import { API_ERROR_CODES, type HealthData } from '../../src/shared/api';
 import { APP_VERSION, SERVICE_NAME } from '../../src/shared/app';
+import { enforcePasswordChangeGate } from '../auth/passwordGate';
 import { ApiProblem, methodNotAllowed } from '../http/problem';
 import { successResponse } from '../http/response';
+import { handleAdminRequest } from './admin';
 import { handleAppealsRequest } from './appeals';
 import { handleAuthRequest } from './auth';
 import { handleBioRequest } from './bio';
@@ -18,10 +20,15 @@ export async function handleApiRequest(
 ): Promise<Response> {
 	const url = new URL(request.url);
 
+	await enforcePasswordChangeGate(request, env, url.pathname);
+
 	if (url.pathname === '/api/auth' || url.pathname.startsWith('/api/auth/')) {
 		const authResponse = await handleAuthRequest(request, env, requestId, url.pathname);
 		if (authResponse !== null) return authResponse;
 	}
+
+	const adminResponse = await handleAdminRequest(request, env, requestId, url.pathname);
+	if (adminResponse !== null) return adminResponse;
 
 	const linksResponse = await handleLinksRequest(request, env, requestId, url.pathname);
 	if (linksResponse !== null) return linksResponse;

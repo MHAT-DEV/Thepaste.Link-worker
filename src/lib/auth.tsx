@@ -130,6 +130,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 			const result = await changePasswordRequest(input);
 			setState((previous) => {
 				if (previous.status !== 'authenticated') return previous;
+				// The Worker revokes every session after a mandatory initial
+				// password change, including this one.
+				if (previous.user.mustChangePassword) {
+					return { status: 'guest', errorCode: null };
+				}
 				return {
 					...previous,
 					user: { ...previous.user, passwordChangedAt: new Date().toISOString() },

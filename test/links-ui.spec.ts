@@ -66,9 +66,11 @@ describe('short-link UI in English and Thai', () => {
 		const thai = await createI18n('th');
 		const baseQuota: LinkQuotaData = {
 			accountType: 'guest',
+			membership: null,
 			dailyLimit: 5,
 			used: 2,
 			remaining: 3,
+			unlimited: false,
 			quotaDate: '2026-12-16',
 			resetAt: '2026-12-16T17:00:00.000Z',
 		};

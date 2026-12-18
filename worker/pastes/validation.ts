@@ -1,4 +1,5 @@
 import { API_ERROR_CODES } from '../../src/shared/api';
+import type { MemberTier } from '../../src/shared/membership';
 import {
 	PASTE_EXPIRATION_DURATIONS_MS,
 	getPasteLimitBytes,
@@ -45,6 +46,7 @@ export interface UpdatePastePayload {
 export interface PasteValidationOptions {
 	nowMs?: number;
 	accountType: PasteAccountType;
+	membership?: MemberTier;
 }
 
 const MAX_CUSTOM_EXPIRATION_MS = PASTE_LIMITS.customExpirationMaxDays * 24 * 60 * 60 * 1000;
@@ -83,7 +85,7 @@ function validateContent(
 		return undefined;
 	}
 
-	const limitBytes = getPasteLimitBytes(options.accountType);
+	const limitBytes = getPasteLimitBytes(options.accountType, options.membership);
 	const byteLength = new TextEncoder().encode(raw).byteLength;
 	if (byteLength > limitBytes) {
 		throw new ApiProblem(413, API_ERROR_CODES.PASTE_TOO_LARGE, {

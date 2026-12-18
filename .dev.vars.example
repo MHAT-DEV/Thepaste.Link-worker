@@ -1,0 +1,10 @@
+# Local development example. Copy to .dev.vars and replace every value.
+# Never commit real secrets; .dev.vars* is ignored except this example.
+
+ADMIN_BOOTSTRAP_SECRET="replace-with-a-long-random-one-time-secret"
+
+# Optional: keyed HMAC secret for privacy-preserving network abuse signals.
+# ABUSE_HMAC_SECRET="replace-with-a-long-random-secret"
+
+# Optional: enables server-side Turnstile verification when a site key exists.
+# TURNSTILE_SECRET_KEY="replace-with-turnstile-secret"

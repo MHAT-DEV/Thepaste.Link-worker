@@ -10,6 +10,7 @@ import { ApiProblem, methodNotAllowed, validationProblem } from '../http/problem
 import { successResponse } from '../http/response';
 import { readJsonBody, VALIDATION_CODES } from '../http/validation';
 import { principalCookies, resolveLinkPrincipal } from '../links/identity';
+import { markGuestIdentityActivity } from '../abuse/service';
 import { enforceLinkRateLimit } from '../links/rateLimit';
 import {
 	createShortLink,
@@ -44,9 +45,10 @@ async function handleCreate(
 ): Promise<Response> {
 	validateCsrf(request);
 	const payload = parseCreateLinkPayload(await readJsonBody(request, { maxBytes: LINK_JSON_MAX_BYTES }));
-	const principal = await resolveLinkPrincipal(env.DB, request);
-	await enforceLinkRateLimit(env.DB, 'create', principal, request);
+	const principal = await resolveLinkPrincipal(env.DB, request, { env });
+	await enforceLinkRateLimit(env.DB, 'create', principal, request, env);
 	const data = await createShortLink(env.DB, principal, payload, origin);
+	await markGuestIdentityActivity(env.DB, principal);
 	return successResponse(data, requestId, {
 		status: 201,
 		headers: cookieHeaders(principalCookies(principal)),
@@ -61,7 +63,7 @@ async function handleList(
 	url: URL,
 ): Promise<Response> {
 	const search = parseSearchTerm(url);
-	const principal = await resolveLinkPrincipal(env.DB, request);
+	const principal = await resolveLinkPrincipal(env.DB, request, { env });
 	const links = await listShortLinks(env.DB, principal, origin, search ? { search } : {});
 	const data: LinkListData = { links };
 	return successResponse(data, requestId, {
@@ -74,7 +76,7 @@ async function handleQuota(
 	env: Env,
 	requestId: string,
 ): Promise<Response> {
-	const principal = await resolveLinkPrincipal(env.DB, request);
+	const principal = await resolveLinkPrincipal(env.DB, request, { env });
 	const data: LinkQuotaData = await getQuotaInfo(env.DB, principal);
 	return successResponse(data, requestId, {
 		headers: cookieHeaders(principalCookies(principal)),
@@ -88,7 +90,7 @@ async function handleGetOne(
 	id: string,
 	origin: string,
 ): Promise<Response> {
-	const principal = await resolveLinkPrincipal(env.DB, request);
+	const principal = await resolveLinkPrincipal(env.DB, request, { env });
 	const data = await getShortLinkById(env.DB, principal, id, origin);
 	return successResponse(data, requestId, {
 		headers: cookieHeaders(principalCookies(principal)),
@@ -104,8 +106,8 @@ async function handleUpdate(
 ): Promise<Response> {
 	validateCsrf(request);
 	const payload = parseUpdateLinkPayload(await readJsonBody(request, { maxBytes: LINK_JSON_MAX_BYTES }));
-	const principal = await resolveLinkPrincipal(env.DB, request);
-	await enforceLinkRateLimit(env.DB, 'mutate', principal, request);
+	const principal = await resolveLinkPrincipal(env.DB, request, { env });
+	await enforceLinkRateLimit(env.DB, 'mutate', principal, request, env);
 	const data = await updateShortLink(env.DB, principal, id, payload, origin);
 	return successResponse(data, requestId, {
 		headers: cookieHeaders(principalCookies(principal)),
@@ -119,8 +121,8 @@ async function handleDelete(
 	id: string,
 ): Promise<Response> {
 	validateCsrf(request);
-	const principal = await resolveLinkPrincipal(env.DB, request);
-	await enforceLinkRateLimit(env.DB, 'mutate', principal, request);
+	const principal = await resolveLinkPrincipal(env.DB, request, { env });
+	await enforceLinkRateLimit(env.DB, 'mutate', principal, request, env);
 	await deleteShortLink(env.DB, principal, id);
 	const data: DeleteLinkData = { deleted: true, id };
 	return successResponse(data, requestId, {

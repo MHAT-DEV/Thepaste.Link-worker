@@ -119,13 +119,13 @@ describe('documentation centre UI', () => {
 		expect(html).toContain('aria-label="เส้นทางนำทาง"');
 	});
 
-	it('renders the searchable FAQ centre with all 14 question entries', async () => {
+	it('renders the searchable FAQ centre with all 17 question entries', async () => {
 		const english = await renderAt(
 			createElement(DocsArticleRoute, { fixedSlug: 'faq' }),
 			{ language: 'en', path: '/docs/faq', withRoutes: true },
 		);
 		expect(english).toContain('Frequently Asked Questions');
-		expect((english.match(/class="docs-faq-item/g) ?? []).length).toBe(14);
+		expect((english.match(/class="docs-faq-item/g) ?? []).length).toBe(17);
 		expect(english).toContain('id="faq-can-i-use-thepastelink-without-registering"');
 		expect(english).toContain('Search documentation');
 		expect(english).toContain('Getting started');
@@ -134,7 +134,7 @@ describe('documentation centre UI', () => {
 			{ language: 'th', path: '/docs/faq', withRoutes: true },
 		);
 		expect(thai).toContain('คำถามที่พบบ่อย');
-		expect((thai.match(/class="docs-faq-item/g) ?? []).length).toBe(14);
+		expect((thai.match(/class="docs-faq-item/g) ?? []).length).toBe(17);
 		expect(thai).toContain('ใช้ thePaste.link ได้โดยไม่สมัครหรือไม่?');
 	});
 

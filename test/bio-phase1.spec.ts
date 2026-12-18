@@ -438,7 +438,7 @@ describe('guest bio page ownership', () => {
 async function registerForTestDeviceOnly(jar: Map<string, string>): Promise<void> {
 	// Bootstraps CSRF only; deliberately does not register or issue a guest cookie.
 	const result = await authFetch('/api/auth/me', { method: 'GET', jar, csrf: null });
-	expect(result.response.status).toBe(401);
+	expect(result.response.status).toBe(200);
 }
 
 describe('explicit guest-to-member claim', () => {

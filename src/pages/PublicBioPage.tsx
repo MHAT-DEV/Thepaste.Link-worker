@@ -8,17 +8,10 @@ import { translateApiError } from '../i18n/apiErrors';
 import { fetchPublicBio, normalizeApiError, unlockBio } from '../lib/api';
 import { PasswordGate } from '../components/PasswordGate';
 import { StatusSheet } from '../components/ui/StatusSheet';
+import { applyDocumentMetadata, browserSeoDocument, buildBioMetadata } from '../lib/seo';
 import { API_ERROR_CODES, type ApiErrorParams } from '../shared/api';
 import type { PublicBioPageData } from '../shared/bio';
-
-type BrowserDocument = {
-	title: string;
-	querySelector(selector: string): { setAttribute(name: string, value: string): void } | null;
-};
-
-function browserDocument(): BrowserDocument | null {
-	return (globalThis as { document?: BrowserDocument }).document ?? null;
-}
+import { seoLanguageFromTag } from '../shared/seo';
 
 type BioState =
 	| { status: 'loading' }
@@ -77,35 +70,22 @@ export function PublicBioPage() {
 	}, [username, reloadKey]);
 
 	useEffect(() => {
-		const doc = browserDocument();
+		const doc = browserSeoDocument();
 		if (!doc) return;
-		const meta = doc.querySelector('meta[name="description"]');
-		if (state.status === 'ready') {
-			const page = state.page;
-			const titleText = page.title.trim().length > 0 ? page.title.trim() : `@${page.username}`;
-			doc.title = `${titleText} (@${page.username}) - thePaste.link`;
-			const description =
-				page.description.trim().length > 0
-					? page.description.trim()
-					: t('bio.public.metaFallback', { username: page.username });
-			meta?.setAttribute('content', description);
-			return;
-		}
-		if (state.status === 'loading') {
-			doc.title = `@${username} - thePaste.link`;
-			meta?.setAttribute('content', t('bio.public.metaFallback', { username }));
-			return;
-		}
-		if (state.status === 'notFound') {
-			doc.title = `${t('bio.public.notFoundTitle')} - thePaste.link`;
-			meta?.setAttribute('content', t('bio.public.notFoundBody'));
-			return;
-		}
-		if (state.status === 'error') {
-			doc.title = `${t('bio.public.errorTitle')} - thePaste.link`;
-			meta?.setAttribute('content', t('bio.public.errorTitle'));
-		}
-	}, [state, t, i18n.resolvedLanguage, username]);
+		const language = seoLanguageFromTag(i18n.resolvedLanguage ?? i18n.language);
+		applyDocumentMetadata(
+			doc,
+			buildBioMetadata(
+				{
+					username,
+					status: state.status,
+					page: state.status === 'ready' ? state.page : undefined,
+				},
+				t,
+				language,
+			),
+		);
+	}, [state, t, i18n.resolvedLanguage, i18n.language, username]);
 
 	const effectiveState: BioState =
 		state.status === 'loading' || state.username === username ? state : { status: 'loading' };

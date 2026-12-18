@@ -69,6 +69,8 @@ describe('auth registration', () => {
 			status: 'active',
 			emailVerifiedAt: null,
 			passwordChangedAt: null,
+			mustChangePassword: false,
+			membership: 'free',
 		});
 		expect(Object.keys(data.user).sort()).toEqual(
 			[
@@ -76,6 +78,8 @@ describe('auth registration', () => {
 				'email',
 				'emailVerifiedAt',
 				'id',
+				'membership',
+				'mustChangePassword',
 				'passwordChangedAt',
 				'status',
 				'username',
@@ -405,10 +409,14 @@ describe('auth login and logout', () => {
 });
 
 describe('auth CSRF protection and unauthenticated access', () => {
-	it('bootstraps the CSRF cookie on unauthenticated /api/auth/me', async () => {
+	it('returns an explicit anonymous payload and bootstraps CSRF on /api/auth/me', async () => {
 		const jar = createJar();
 		const me = await authFetch('/api/auth/me', { jar });
-		expectFailure(me, 401, API_ERROR_CODES.UNAUTHENTICATED);
+		expect(me.response.status).toBe(200);
+		expect(expectApiSuccess<{ authenticated: boolean; user: null }>(me)).toEqual({
+			authenticated: false,
+			user: null,
+		});
 		const csrfCookie = findSetCookie(me.setCookies, AUTH_COOKIE_NAMES.csrf);
 		expect(csrfCookie).toBeDefined();
 		expect(csrfCookie).not.toContain('HttpOnly');

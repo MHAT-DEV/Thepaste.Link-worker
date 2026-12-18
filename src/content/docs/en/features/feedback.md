@@ -38,9 +38,9 @@ Owners may edit permitted content fields and visibility, but status, priority, l
 
 ## Moderation and limitations
 
-Reviewer endpoints live under `/api/feedback/reviewer/*` and require an active session with a `reviewer` or `admin` role in `user_roles`, plus CSRF validation on writes. Roles are assigned out of band in D1; there are no seeded admin accounts, fake staff roles, or public moderation endpoints.
+Reviewer endpoints live under `/api/feedback/reviewer/*` and require an active session with a `reviewer` or `admin` role in `user_roles`, plus CSRF validation on writes. Roles are assigned by the service in D1; there are no seeded admin accounts, fake staff roles, or public moderation endpoints. Moderators and Administrators can reach moderation and system surfaces from the unified Dashboard.
 
-This release provides a moderation API and status history but no reviewer/admin web dashboard. If no authorized reviewer exists in your deployment, submission, public search/detail, editing your own feedback, comments, and voting continue to work, while official status/priority changes remain unavailable until an authorized role is assigned out of band.
+Moderation and system sections are permission-gated and may be partially available; unavailable cards are labeled in the interface. If no authorized reviewer exists in your deployment, submission, public search/detail, editing your own feedback, comments, and voting continue to work, while official status/priority changes remain unavailable until an authorized role is assigned.
 
 > [!WARNING]
 > Appeals and Feedback are separate workflows. Feedback is not an enforcement appeal; use the appeals pages for security classification or enforcement disputes.

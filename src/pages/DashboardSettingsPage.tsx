@@ -6,6 +6,7 @@ import { ThemeSelector } from '../components/ThemeSelector';
 import { AuthField } from '../components/auth/AuthField';
 import { primaryActionClass } from '../components/auth/AuthLayout';
 import { FormBanner } from '../components/auth/FormBanner';
+import { MembershipPanel } from '../components/auth/MembershipPanel';
 import { translateApiError, translateValidationIssue } from '../i18n/apiErrors';
 import { formatDateTime } from '../i18n/format';
 import { useAuth } from '../lib/auth';
@@ -160,6 +161,8 @@ export function DashboardSettingsPage() {
 				</dl>
 			</section>
 
+			<MembershipPanel />
+
 			<section className={panelClass} aria-labelledby="settings-avatar">
 				<p className={plainEyebrowClass}>{t('dashboard.settings.avatarEyebrow')}</p>
 				<h2 id="settings-avatar" className={`mt-2 ${sectionTitleClass}`}>
@@ -178,6 +181,8 @@ export function DashboardSettingsPage() {
 								alt={t('dashboard.settings.avatarAlt')}
 								width={64}
 								height={64}
+								loading="lazy"
+								decoding="async"
 								className="size-full object-cover"
 								onError={() => setAvatarFailed(true)}
 							/>

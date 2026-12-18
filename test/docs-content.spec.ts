@@ -133,8 +133,8 @@ describe('FAQ content', () => {
 		const enSections = parseFaqMarkdown(DOCS_CONTENT.en.faq ?? '');
 		const thSections = parseFaqMarkdown(DOCS_CONTENT.th.faq ?? '');
 		expect(enSections.length).toBeGreaterThanOrEqual(3);
-		expect(enSections.flatMap((section) => section.entries)).toHaveLength(14);
-		expect(thSections.flatMap((section) => section.entries)).toHaveLength(14);
+		expect(enSections.flatMap((section) => section.entries)).toHaveLength(17);
+		expect(thSections.flatMap((section) => section.entries)).toHaveLength(17);
 		const questions = enSections.flatMap((section) => section.entries.map((entry) => entry.question));
 		expect(questions).toContain('Can I use thePaste.link without registering?');
 		expect(questions).toContain('What is the difference between Guest and Member?');

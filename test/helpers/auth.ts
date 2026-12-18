@@ -168,6 +168,22 @@ export async function loginForTest(
 	});
 }
 
+export async function setUserRole(
+	userId: string,
+	role: 'reviewer' | 'admin' | null,
+): Promise<void> {
+	if (role === null) {
+		await env.DB.prepare('DELETE FROM user_roles WHERE user_id = ?').bind(userId).run();
+		return;
+	}
+	await env.DB.prepare(
+		`INSERT INTO user_roles (user_id, role, created_at) VALUES (?, ?, ?)
+		 ON CONFLICT(user_id) DO UPDATE SET role = excluded.role`,
+	)
+		.bind(userId, role, new Date().toISOString())
+		.run();
+}
+
 export async function resetAuthData(): Promise<void> {
 	await env.DB.batch([
 		env.DB.prepare('DELETE FROM appeal_decisions'),
@@ -189,6 +205,10 @@ export async function resetAuthData(): Promise<void> {
 		env.DB.prepare('DELETE FROM bio_avatar_daily_updates'),
 		env.DB.prepare('DELETE FROM sessions'),
 		env.DB.prepare('DELETE FROM auth_rate_limits'),
+		env.DB.prepare('DELETE FROM guest_identity_registry'),
+		env.DB.prepare('DELETE FROM abuse_events'),
+		env.DB.prepare('DELETE FROM admin_bootstrap'),
+		env.DB.prepare('DELETE FROM security_audit_events'),
 		env.DB.prepare('DELETE FROM users'),
 	]);
 }
