@@ -1,4 +1,6 @@
 import {
+	ChartColumn,
+	ChartPie,
 	ClipboardPaste,
 	Contact,
 	Gauge,
@@ -35,6 +37,7 @@ export const DASHBOARD_NAV_GROUPS: readonly DashboardNavGroup[] = [
 		key: 'member',
 		items: [
 			{ to: '/dashboard', key: 'overview', icon: LayoutDashboard, end: true, permission: PERMISSIONS.dashboardRead },
+			{ to: '/dashboard/analytics', key: 'analytics', icon: ChartColumn, permission: PERMISSIONS.dashboardRead },
 			{ to: '/dashboard/links', key: 'links', icon: Link2, permission: PERMISSIONS.linksRead },
 			{ to: '/dashboard/pastes', key: 'pastes', icon: ClipboardPaste, permission: PERMISSIONS.pastesRead },
 			{ to: '/dashboard/pages', key: 'pages', icon: Contact, permission: PERMISSIONS.bioRead },
@@ -56,6 +59,7 @@ export const DASHBOARD_NAV_GROUPS: readonly DashboardNavGroup[] = [
 		permission: PERMISSIONS.systemRead,
 		items: [
 			{ to: '/dashboard/system', key: 'system', icon: ServerCog, end: true, permission: PERMISSIONS.systemRead },
+			{ to: '/dashboard/system/analytics', key: 'systemAnalytics', icon: ChartPie, permission: PERMISSIONS.systemRead },
 			{ to: '/dashboard/system/users', key: 'users', icon: Users, permission: PERMISSIONS.usersRead },
 			{ to: '/dashboard/system/audit', key: 'audit', icon: ScrollText, permission: PERMISSIONS.auditRead },
 		],

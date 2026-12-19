@@ -361,6 +361,8 @@ export function applyDocumentMetadata(doc: SeoDocument, metadata: PageMetadata):
 
 	const imageUrl = toSocialImageUrl(metadata.imagePath);
 	setMeta(doc, 'property', 'og:image', imageUrl);
+	setMeta(doc, 'property', 'og:image:secure_url', imageUrl);
+	setMeta(doc, 'property', 'og:image:type', 'image/png');
 	setMeta(doc, 'property', 'og:image:width', String(SOCIAL_IMAGE_WIDTH));
 	setMeta(doc, 'property', 'og:image:height', String(SOCIAL_IMAGE_HEIGHT));
 	setMeta(doc, 'property', 'og:image:alt', metadata.title);

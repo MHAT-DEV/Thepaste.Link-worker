@@ -249,7 +249,8 @@ The component inventory, APIs and composition patterns live in
 - System mode follows `prefers-color-scheme`; a manual choice always wins.
 - The preference is stored in `localStorage` under `thepaste:theme` and synced to
   the account for members.
-- `public/theme-init.js` applies the theme before first paint and updates
+- The pre-paint theme initializer (`public/theme-init.js`, inlined into
+  `index.html` at build time) applies the theme and updates
   `meta[name=theme-color]` (`#f5f6fc` light, `#06070f` dark) to prevent a flash.
 - Pages never set `data-theme` and never hardcode light-only or dark-only colors.
 - Test both palettes for every surface, especially translucent ones.

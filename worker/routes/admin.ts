@@ -18,6 +18,9 @@ import {
 } from '../../src/shared/membership';
 import { deriveRequestSignals } from '../abuse/signals';
 import { requireAdminSession } from '../admin/auth';
+import { queryAdminAnalytics } from '../analytics/query';
+import { runAnalyticsMaintenanceIfDue } from '../analytics/service';
+import { analyticsWindowFromUrl } from './analytics';
 import {
 	claimInitialAdminCredentials,
 	getAdminBootstrapStatus,
@@ -264,8 +267,7 @@ async function handleAdminAuditList(
 	request: Request,
 	env: Env,
 	requestId: string,
-): Promise<Response> {
-	await requireAdminSession(request, env, PERMISSIONS.auditRead);
+): Promise<Response> {	await requireAdminSession(request, env, PERMISSIONS.auditRead);
 	const rows = await env.DB.prepare(
 		`SELECT e.id, e.event_type, e.details, e.created_at,
 			actor.username AS actor_username,
@@ -296,6 +298,21 @@ async function handleAdminAuditList(
 	return successResponse(data, requestId, { headers: { 'Cache-Control': 'no-store' } });
 }
 
+async function handleAdminAnalytics(
+	request: Request,
+	env: Env,
+	requestId: string,
+): Promise<Response> {
+	await requireAdminSession(request, env, PERMISSIONS.systemRead);
+	const window = analyticsWindowFromUrl(new URL(request.url));
+	// Opportunistic retention pass: the deployment has no Cron Trigger, so
+	// aggregate-and-prune runs at most once a day. Failures are swallowed by
+	// the helper and never block the report.
+	await runAnalyticsMaintenanceIfDue(env.DB);
+	const data = await queryAdminAnalytics(env.DB, window);
+	return successResponse(data, requestId, { headers: { 'Cache-Control': 'no-store' } });
+}
+
 export async function handleAdminRequest(
 	request: Request,
 	env: Env,
@@ -322,6 +339,11 @@ export async function handleAdminRequest(
 	if (pathname === '/api/admin/audit') {
 		if (request.method !== 'GET') throw methodNotAllowed(['GET']);
 		return handleAdminAuditList(request, env, requestId);
+	}
+
+	if (pathname === '/api/admin/analytics') {
+		if (request.method !== 'GET') throw methodNotAllowed(['GET']);
+		return handleAdminAnalytics(request, env, requestId);
 	}
 
 	const membershipMatch = /^\/api\/admin\/users\/([^/]+)\/membership$/.exec(pathname);

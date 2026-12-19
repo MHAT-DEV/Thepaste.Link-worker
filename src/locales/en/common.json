@@ -120,7 +120,8 @@
 			"cards": {
 				"short_urls_total": "Short URLs created",
 				"bio_profiles_total": "Bio profiles created",
-				"paste_shares_total": "Text shares created"
+				"paste_shares_total": "Text shares created",
+				"registered_members_total": "Registered members"
 			}
 		}
 	},
@@ -996,6 +997,7 @@
 		},
 		"nav": {
 			"overview": "Overview",
+			"analytics": "Analytics",
 			"links": "Short URLs",
 			"pastes": "Text Sharing",
 			"pages": "Bio Pages",
@@ -1005,6 +1007,7 @@
 			"feedback": "Feedback & Support",
 			"moderation": "Moderation",
 			"system": "System overview",
+			"systemAnalytics": "Platform analytics",
 			"users": "Users & roles",
 			"audit": "Security & audit",
 			"groups": {
@@ -1132,6 +1135,7 @@
 				"links": "Manage short URLs",
 				"pastes": "Manage text shares",
 				"pages": "Manage Bio pages",
+				"analytics": "Open delayed analytics",
 				"workspace": "Open the workspace"
 			}
 		},
@@ -1292,10 +1296,19 @@
 	"share": {
 		"button": "Share",
 		"panelLabel": "Share this link",
+		"panelLabels": {
+			"link": "Share this link",
+			"paste": "Share this text",
+			"bio": "Share this bio page"
+		},
 		"close": "Close share panel",
 		"shareOn": "Share on {{platform}}",
 		"native": "Share using device apps",
 		"shareFailed": "Could not open the native share sheet. Choose a platform below.",
+		"copyLink": "Copy link",
+		"copyText": "Copy text",
+		"copied": "Copied",
+		"copyFailed": "Could not copy. Select the text manually.",
 		"privacy": {
 			"passwordNotice": "Recipients need the password to open this link. The password is never included in shares.",
 			"privateNotice": "This private text share is visible only to the signed-in owner. Sharing the URL does not grant access."
@@ -1303,6 +1316,7 @@
 		"text": {
 			"link": "Check out this short link on thePaste.link",
 			"paste": "Check out this shared text on thePaste.link",
+			"bio": "Check out this bio page on thePaste.link",
 			"withTitle": "Check out \"{{title}}\" on thePaste.link",
 			"password": "Password required to open.",
 			"private": "Sign in as the owner to open this private text share."
@@ -1590,6 +1604,133 @@
 			"emptyBody": "Submit feedback to see it here.",
 			"createAction": "Submit feedback",
 			"viewAction": "Open submission"
+		}
+	},
+	"analytics": {
+		"page": {
+			"eyebrow": "Analytics",
+			"title": "Delayed statistics",
+			"body": "First-party traffic reports for your Short URLs, Text Shares, and Bio Pages. Every number is historical: events from the most recent 24 hours are excluded.",
+			"footnote": "Data loads when you open this page. It refreshes only when you ask for a new report."
+		},
+		"delay": {
+			"notice": "Statistics are delayed by 24 hours.",
+			"latest": "Latest eligible data timestamp: {{timestamp}}",
+			"period": "Selected reporting period: {{period}}"
+		},
+		"periods": {
+			"label": "Reporting period",
+			"7d": "Last 7 days",
+			"30d": "Last 30 days",
+			"90d": "Last 90 days",
+			"custom": "Custom range",
+			"from": "From",
+			"to": "To",
+			"customHint": "Custom ranges are limited to {{maxDays}} days and can never include the most recent 24 hours."
+		},
+		"apply": "Apply range",
+		"applying": "Applying…",
+		"loading": "Loading delayed statistics…",
+		"retry": "Try again",
+		"refresh": "Refresh report",
+		"refreshing": "Refreshing…",
+		"generatedAt": "Report generated {{timestamp}}",
+		"unknown": "Unknown",
+		"errors": {
+			"load": "Could not load analytics right now.",
+			"item": "Could not load this item's analytics."
+		},
+		"cards": {
+			"eyebrow": "Overview",
+			"title": "Delayed overview",
+			"totalViews": "Total views",
+			"uniqueVisitors": "Approximate unique visitors",
+			"uniqueHint": "Approximate: one rotating key per visitor per day.",
+			"shortLinkViews": "Short URL views",
+			"pasteViews": "Text Sharing views",
+			"bioViews": "Bio Page views",
+			"bioLinkClicks": "Bio link clicks",
+			"viewsToday": "Views today",
+			"viewsThisWeek": "Views this week",
+			"viewsThisMonth": "Views this month",
+			"windowNote": "Today, this week, and this month are Bangkok calendar periods anchored to the latest eligible timestamp, never to live traffic."
+		},
+		"columns": {
+			"views": "Views",
+			"linkClicks": "Link clicks",
+			"content": "Content",
+			"profile": "Profile"
+		},
+		"charts": {
+			"viewsOverTime": "Views over time",
+			"uniqueOverTime": "Unique visitors over time",
+			"byContentType": "Traffic by content type",
+			"devices": "Device distribution",
+			"referrers": "Referrer sources",
+			"countries": "Country distribution",
+			"browsers": "Browser categories",
+			"operatingSystems": "Operating system categories"
+		},
+		"tables": {
+			"topContent": "Top performing content",
+			"bioPerformance": "Bio page performance"
+		},
+		"empty": {
+			"chart": "No eligible data in this period yet.",
+			"table": "No eligible content in this period yet."
+		},
+		"referrers": {
+			"direct": "Direct",
+			"internal": "Internal navigation"
+		},
+		"contentTypes": {
+			"short_link": "Short URL",
+			"paste": "Text share",
+			"bio": "Bio page"
+		},
+		"devices": {
+			"desktop": "Desktop",
+			"mobile": "Mobile",
+			"tablet": "Tablet",
+			"other": "Other"
+		},
+		"browsers": {
+			"chrome": "Chrome",
+			"safari": "Safari",
+			"firefox": "Firefox",
+			"edge": "Edge",
+			"other": "Other"
+		},
+		"operatingSystems": {
+			"windows": "Windows",
+			"macos": "macOS",
+			"ios": "iOS",
+			"android": "Android",
+			"linux": "Linux",
+			"other": "Other"
+		},
+		"item": {
+			"show": "Analytics",
+			"hide": "Hide analytics",
+			"label": "Analytics for this item",
+			"links": "Bio link clicks"
+		},
+		"admin": {
+			"eyebrow": "System analytics",
+			"title": "Platform analytics",
+			"body": "Aggregate traffic across the platform, with the same 24-hour delay. Private content and individual visitors are never exposed.",
+			"storageTitle": "Analytics storage",
+			"rawEvents": "Raw events",
+			"dailyRows": "Daily aggregate rows",
+			"estimatedBytes": "Estimated bytes",
+			"retention": "Retention",
+			"retentionValue": "{{raw}} days raw · {{daily}} days daily",
+			"storageNote": "The byte figure is an estimate from row counts. Raw events are rolled into daily aggregates before they are pruned.",
+			"processingTitle": "Event processing",
+			"accepted": "Accepted events",
+			"rejected": "Rejected attempts",
+			"processingNote": "Newest stored event: {{latest}}. Rejections are counted per day and reason; no request identifiers are stored.",
+			"noEvents": "none"
 		}
 	}
 }

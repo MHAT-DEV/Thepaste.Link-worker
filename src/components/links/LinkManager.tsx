@@ -19,6 +19,8 @@ import {
 import { ConfirmDialog } from './ConfirmDialog';
 import { CopyButton } from './CopyButton';
 import { QuotaIndicator } from './QuotaIndicator';
+import { SharePanel } from '../share/SharePanel';
+import { ItemAnalyticsPanel } from '../analytics/ItemAnalyticsPanel';
 import { EmptyState } from '../ui/EmptyState';
 import { Spinner } from '../ui/Spinner';
 import { Alert } from '../ui/Alert';
@@ -447,6 +449,12 @@ export function LinkManager({ mode = 'auto' }: LinkManagerProps) {
 											copiedLabel={t('links.manager.actions.copied')}
 											errorLabel={t('links.manager.actions.copyError')}
 										/>
+										<SharePanel
+											url={link.shortUrl}
+											resourceType="link"
+											requiresPassword={link.passwordProtected}
+										/>
+										<ItemAnalyticsPanel contentType="short_link" id={link.id} />
 										<button
 											type="button"
 											onClick={() => startEditing(link)}

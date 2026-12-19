@@ -7,8 +7,8 @@ Server-side enforcement lives in the Worker; this page covers the browser-side c
 HTML responses receive:
 
 ```text
-default-src 'self'; script-src 'self';
-script-src-elem 'self' https://static.cloudflareinsights.com;
+default-src 'self'; script-src 'self' 'sha256-0+AmS6j3fJ4dImu4JEWmgdzKwWzuPpqm5WJv9eEUf9E=';
+script-src-elem 'self' 'sha256-0+AmS6j3fJ4dImu4JEWmgdzKwWzuPpqm5WJv9eEUf9E=' https://static.cloudflareinsights.com;
 require-trusted-types-for 'script'; trusted-types thepaste-jsonld;
 style-src 'self'; img-src 'self' data:; font-src 'self';
 connect-src 'self' https://cloudflareinsights.com;
@@ -18,6 +18,7 @@ manifest-src 'self'
 
 - No `unsafe-inline`, `unsafe-eval`, or wildcard hosts.
 - The only external script allowance is Cloudflare Web Analytics, which the zone injects. The RUM endpoint is covered by `connect-src`.
+- The single script hash authorizes the pre-paint theme initializer that `index.html` inlines at build time from `public/theme-init.js`. `test/security-headers.spec.ts` recomputes the hash from that file, so the two cannot drift silently.
 - All CSS and JavaScript are bundled same-origin files. Inline styles are not used except for documented dynamic geometry.
 - API and image responses use narrower CSP profiles (`default-src 'none'`).
 

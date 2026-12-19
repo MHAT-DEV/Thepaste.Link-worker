@@ -7,8 +7,9 @@ User-facing release notes are maintained inside the Documentation Centre, in bot
 
 This file records repository-level milestones that are not user-facing release notes.
 
-## Schema head: version 12
+## Schema head: version 13
 
+- `0013_analytics.sql` added the first-party delayed analytics store: scoped aggregate events, long-term daily aggregates, and coarse rejection counters. No existing row or counter was changed.
 - `0012_member_tiers.sql` replaced the member Bio page cap trigger with tier-aware limits: Free 5, Moderator 10, Administrator unlimited. No rows were changed.
 - `0011_admin_bootstrap.sql` added the permanent administrator bootstrap guard, encrypted one-time credentials, mandatory password change, and credential-free security audit events.
 - `0010_abuse_identity.sql` added the guest identity registry and HMAC-only abuse event history.

@@ -2,6 +2,7 @@ import { ChevronDown, Menu, X } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
+import '../../styles/docs.css';
 import type { DocsHeading } from '../../lib/docs/markdown';
 import { DocsSearch } from './DocsSearch';
 import { DocsSidebar } from './DocsSidebar';

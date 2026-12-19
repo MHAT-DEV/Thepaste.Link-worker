@@ -7,6 +7,7 @@ import { applySecurityHeaders } from './http/security';
 import { handleApiRequest } from './routes/api';
 import { serveAssetFallback } from './routes/assets';
 import { handleLegacyRoute } from './routes/legacy';
+import { handlePageMetadataRoute } from './routes/pageMeta';
 import { handleShortLinkRoute } from './routes/redirect';
 import { handleSeoRoute } from './routes/seo';
 
@@ -33,6 +34,11 @@ async function route(
 	if (legacyResponse !== null) {
 		return applySecurityHeaders(legacyResponse, 'plain', requestId);
 	}
+
+	// Public dynamic pages get server-readable social metadata while keeping
+	// the SPA shell. Restricted content receives generic noindex tags only.
+	const pageMetaResponse = await handlePageMetadataRoute(request, env, requestId);
+	if (pageMetaResponse !== null) return pageMetaResponse;
 
 	// Root-level `/:code` paths are resolved by the Worker before asset fallback
 	// so short links redirect (or return a plain 404) instead of loading the SPA.

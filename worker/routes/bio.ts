@@ -20,6 +20,11 @@ import {
 } from '../bio/auth';
 import { enforceBioRateLimit } from '../bio/rateLimit';
 import { enforceGuestCreationRestriction, markGuestIdentityActivity } from '../abuse/service';
+import { deriveRequestSignals } from '../abuse/signals';
+import { enforceFixedWindowRateLimit } from '../auth/rateLimit';
+import { recordAnalyticsEvent } from '../analytics/service';
+import { ANALYTICS_RATE_LIMITS } from '../../src/shared/analytics';
+import { normalizeDestinationUrl } from '../../src/shared/links';
 import {
 	claimGuestBioPage,
 	createBioLink,
@@ -28,6 +33,7 @@ import {
 	deleteBioPageForOwner,
 	findProtectedBioTarget,
 	findPublicBioAvatarTarget,
+	findPublicBioLinkTarget,
 	getBioPageForOwner,
 	getOwnedBioAvatarKey,
 	getPublicBioPage,
@@ -463,10 +469,22 @@ async function handlePublicProfile(
 	if (!username) throw new ApiProblem(404, API_ERROR_CODES.BIO_NOT_FOUND);
 	const session = await lookupSession(env.DB, request);
 	const viewerId = session.status === 'active' ? session.user.id : null;
-	const data = await getPublicBioPage(env.DB, username, origin, {
-		request,
-		userId: viewerId,
+	const view: {
+		info: { pageId: string; ownerUserId: string | null; guestKeyHash: string | null } | null;
+	} = { info: null };
+	const data = await getPublicBioPage(env.DB, username, origin, { request, userId: viewerId }, (info) => {
+		view.info = info;
 	});
+	if (view.info) {
+		const info = view.info;
+		await recordAnalyticsEvent(env.DB, env, request, {
+			eventType: 'view',
+			contentType: 'bio',
+			contentId: info.pageId,
+			ownerUserId: info.ownerUserId,
+			guestKeyHash: info.guestKeyHash,
+		});
+	}
 	return successResponse(data, requestId);
 }
 
@@ -507,6 +525,76 @@ async function handleUnlock(
 		{ unlocked: true, expiresInSeconds: ACCESS_GRANT_TTL_SECONDS },
 		requestId,
 		headers ? { headers } : undefined,
+	);
+}
+
+/**
+ * First-party click tracking for public Bio links. The destination is always
+ * read from the stored link row after ownership/publish/password checks, so a
+ * caller cannot supply a redirect target.
+ */
+async function handleBioLinkClick(
+	request: Request,
+	env: Env,
+	requestId: string,
+	usernameSegment: string,
+	linkIdSegment: string,
+): Promise<Response> {
+	const username = decodeSegment(usernameSegment);
+	const linkId = decodeSegment(linkIdSegment);
+	if (!username || !linkId || linkId.length > 128) {
+		throw new ApiProblem(404, API_ERROR_CODES.BIO_LINK_NOT_FOUND);
+	}
+
+	const { ipKey } = await deriveRequestSignals(request, env);
+	await enforceFixedWindowRateLimit(
+		env.DB,
+		`analytics_bio_click:ip:${ipKey}`,
+		'analytics_bio_click',
+		ANALYTICS_RATE_LIMITS.bioLinkClick,
+	);
+
+	const target = await findPublicBioLinkTarget(env.DB, username, linkId);
+	if (!target) throw new ApiProblem(404, API_ERROR_CODES.BIO_LINK_NOT_FOUND);
+
+	const session = await lookupSession(env.DB, request);
+	const viewerId = session.status === 'active' ? session.user.id : null;
+	const isOwner = target.ownerUserId !== null && target.ownerUserId === viewerId;
+	if (target.passwordHash !== null && !isOwner) {
+		const authorized = await hasValidAccessGrant(
+			env.DB,
+			request,
+			{
+				itemType: target.ownerUserId !== null ? 'member_bio_page' : 'guest_bio_page',
+				itemId: target.pageId,
+			},
+			target.passwordVersion,
+		);
+		if (!authorized) throw passwordRequiredProblem();
+	}
+
+	const destination = normalizeDestinationUrl(target.destinationUrl);
+	if (!destination.ok) throw new ApiProblem(404, API_ERROR_CODES.BIO_LINK_NOT_FOUND);
+
+	// Best effort: a failed analytics write never blocks the click.
+	await recordAnalyticsEvent(env.DB, env, request, {
+		eventType: 'bio_link_click',
+		contentType: 'bio',
+		contentId: target.pageId,
+		bioLinkId: target.linkId,
+		ownerUserId: target.ownerUserId,
+		guestKeyHash: target.guestKeyHash,
+	});
+
+	const headers = new Headers({
+		Location: destination.url,
+		'Cache-Control': 'no-store',
+		'Referrer-Policy': 'no-referrer',
+	});
+	return applySecurityHeaders(
+		new Response(null, { status: 302, headers }),
+		'redirect',
+		requestId,
 	);
 }
 
@@ -633,6 +721,14 @@ export async function handleBioRequest(
 		if (request.method === 'PUT') return handleUploadAvatar(request, env, requestId, origin);
 		if (request.method === 'DELETE') return handleDeleteAvatar(request, env, requestId, origin);
 		throw methodNotAllowed(['PUT', 'DELETE']);
+	}
+
+	if (pathname.startsWith('/api/bio/click/')) {
+		const rest = pathname.slice('/api/bio/click/'.length);
+		const parts = rest.split('/');
+		if (parts.length !== 2) throw new ApiProblem(404, API_ERROR_CODES.BIO_LINK_NOT_FOUND);
+		if (request.method !== 'GET') throw methodNotAllowed(['GET']);
+		return handleBioLinkClick(request, env, requestId, parts[0] ?? '', parts[1] ?? '');
 	}
 
 	if (pathname.startsWith('/api/bio/avatar/')) {

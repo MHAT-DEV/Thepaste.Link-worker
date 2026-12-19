@@ -1,3 +1,29 @@
+## 2026-12-19 — Sharing and delayed analytics
+
+### Added
+
+- Universal **Share** action on Short URL, Text Share, and Bio Page results and dashboard items, using the native Web Share sheet when the browser supports it, with copy link, copy text, Facebook, X, LINE, WhatsApp, Telegram, and Email fallbacks.
+- Member **Analytics** dashboard at `/dashboard/analytics` with delayed overview cards, trends, breakdowns, top content, and Bio Page performance.
+- Per-item analytics for owned Short URLs, Text Shares, and Bio Pages.
+- Administrator platform analytics under **Dashboard → System → Platform analytics**, including storage and rejection counters.
+- New Sharing and Analytics reference articles in English and Thai.
+
+### Changed
+
+- The homepage platform totals now show four statistics: Short URLs, Bio profiles, Text shares, and **Registered members**.
+- Public Bio Page links now pass through a first-party click tracker that validates the stored destination server-side.
+
+### Privacy and security
+
+- Analytics never stores raw IP addresses. Unique visitors use daily-rotating keyed HMAC identifiers, and only coarse country, device, browser, operating system, and referrer-host buckets are kept.
+- Every analytics report, chart, and API response excludes the most recent 24 hours with a server-side cutoff. The browser cannot override it.
+- Social preview metadata is limited to public content; private, unlisted, expired, deleted, and password-protected items stay `noindex` and expose no title or body.
+
+### Notes
+
+- Statistics are delayed by 24 hours by design. There is no real-time analytics, live counter, WebSocket, Server-Sent Event, or automatic polling.
+- Existing short-link click counts and homepage counters are unchanged and independent of the new analytics system.
+
 ## 2026-12-17 — Documentation Centre and creation experience
 
 ### Added

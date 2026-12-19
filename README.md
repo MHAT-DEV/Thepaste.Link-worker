@@ -41,7 +41,7 @@ flowchart LR
 
 - `worker/` contains the Worker entry point, HTTP helpers, domain services, and route handlers.
 - `src/` contains the React SPA, shared contracts, i18n resources, styles, and public documentation content.
-- `migrations/` contains the numbered D1 migrations. The current head is `0012_member_tiers.sql` (schema version 12).
+- `migrations/` contains the numbered D1 migrations. The current head is `0013_analytics.sql` (schema version 13).
 - `test/` contains Worker, database, API, UI, routing, security, SEO, and documentation tests.
 - `docs/` contains internal engineering documentation. Public help content lives in `src/content/docs/{en,th}/`.
 - `public/` contains static assets, `_headers`, and the pre-paint theme initializer.
@@ -56,7 +56,9 @@ Routing is split deliberately: SPA routes are served asset-first, while `/api/*`
 | Text Sharing | Formats: Plain, Formatted, Code, Config, JSON, XML, YAML, Markdown, Log, Terminal, SQL, Other UTF-8; Public/Unlisted/Private for members; expiry; password protection; safe rendering |
 | Bio Pages | Multiple pages per tier, 10 links per page (first 5 plus More publicly), themes, account or custom avatars, publish state, passwords, guest claim |
 | Accounts | Registration, login/logout, 7-day sessions, password change, account avatar, language and theme sync |
-| Dashboard | Overview, Links, Text Shares, Bio Pages, Usage, Settings, Security, Feedback; Moderation, Reports, and System sections for authorized roles |
+| Dashboard | Overview, Analytics (delayed statistics), Links, Text Shares, Bio Pages, Usage, Settings, Security, Feedback; Moderation, Reports, and System sections for authorized roles |
+| Sharing | Universal Share action with native Web Share, copy link/text, and social/email fallbacks; canonical URLs; privacy-safe Open Graph and X/Twitter preview metadata |
+| Analytics | First-party delayed statistics (strict 24-hour server cutoff), per-item reports, administrator platform analytics, daily aggregates, retention, and privacy-preserving visitor keys |
 | Feedback | Public board, submission, detail, owner list, comments, votes, reviewer API |
 | Appeals | Service-user and domain-owner appeals, DNS TXT verification, status lookup, withdrawal, reviewer decisions |
 | Trust and safety | Guest identity registry, HMAC network signals, fixed-window rate limits, optional Turnstile server verification |

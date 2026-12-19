@@ -28,6 +28,7 @@ Internal engineering documentation for thePaste.link. Public help content is sep
 |---|---|
 | [Short URLs](LINKS.md) | Link creation, quotas, redirects, password gates, and management |
 | [Bio Pages](BIO.md) | Profiles, links, avatars, guest claim, publishing, and passwords |
+| [Analytics and sharing](ANALYTICS.md) | Delayed 24-hour analytics, privacy, retention, APIs, dashboards, and universal sharing |
 | [Guest identity and abuse controls](ABUSE.md) | Guest history, HMAC signals, risk rules, Turnstile, retention |
 | [Administrator bootstrap](ADMIN.md) | One-time admin credentials, mandatory password change, recovery |
 | [D1 migrations](../migrations/README.md) | Schema history, migration policy, and rollback guidance |

@@ -4,6 +4,7 @@ import { enforcePasswordChangeGate } from '../auth/passwordGate';
 import { ApiProblem, methodNotAllowed } from '../http/problem';
 import { successResponse } from '../http/response';
 import { handleAdminRequest } from './admin';
+import { handleAnalyticsRequest } from './analytics';
 import { handleAppealsRequest } from './appeals';
 import { handleAuthRequest } from './auth';
 import { handleBioRequest } from './bio';
@@ -32,6 +33,9 @@ export async function handleApiRequest(
 
 	const linksResponse = await handleLinksRequest(request, env, requestId, url.pathname);
 	if (linksResponse !== null) return linksResponse;
+
+	const analyticsResponse = await handleAnalyticsRequest(request, env, requestId, url.pathname);
+	if (analyticsResponse !== null) return analyticsResponse;
 
 	const preferenceResponse = await handlePreferenceRequest(request, env, requestId, url.pathname);
 	if (preferenceResponse !== null) return preferenceResponse;

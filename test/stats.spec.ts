@@ -71,6 +71,7 @@ describe('public platform statistics', () => {
 			short_urls_total: 2,
 			bio_profiles_total: 3,
 			paste_shares_total: 3,
+			registered_members_total: 1,
 		});
 		expect(new Date(stats.updated_at).toString()).not.toBe('Invalid Date');
 		expect(res.response.headers.get('Cache-Control')).toContain('max-age=30');
@@ -80,6 +81,7 @@ describe('public platform statistics', () => {
 		expect(keys).toEqual([
 			'bio_profiles_total',
 			'paste_shares_total',
+			'registered_members_total',
 			'short_urls_total',
 			'updated_at',
 		]);
@@ -139,7 +141,36 @@ describe('public platform statistics', () => {
 			short_urls_total: 0,
 			bio_profiles_total: 1,
 			paste_shares_total: 0,
+			registered_members_total: 1,
 		});
+	});
+
+	it('counts only active registered accounts, never guests, disabled or deleted users', async () => {
+		const guestJar = createJar();
+		await initGuest(guestJar);
+
+		const activeJar = createJar();
+		await createMember(activeJar, 'stats_active_member');
+		const disabledJar = createJar();
+		await createMember(disabledJar, 'stats_disabled_member');
+		const deletedJar = createJar();
+		await createMember(deletedJar, 'stats_deleted_member');
+
+		await env.DB.prepare("UPDATE users SET status = 'disabled' WHERE username = 'stats_disabled_member'").run();
+		await env.DB.prepare("DELETE FROM users WHERE username = 'stats_deleted_member'").run();
+
+		const stats = expectSuccess<PlatformStatsData>(
+			await authFetch('/api/public/stats', { method: 'GET', csrf: null }),
+		);
+		// Guest identities live outside `users`, so only the active member counts.
+		expect(stats.registered_members_total).toBe(1);
+
+		// The operational counter is independent of delayed analytics.
+		await env.DB.prepare('DELETE FROM analytics_events').run();
+		const afterAnalyticsReset = expectSuccess<PlatformStatsData>(
+			await authFetch('/api/public/stats', { method: 'GET', csrf: null }),
+		);
+		expect(afterAnalyticsReset).toEqual(stats);
 	});
 
 	it('rejects unsupported methods while preserving /api/health', async () => {

@@ -165,3 +165,6 @@ dist
 .env*
 !.env.example
 .wrangler/
+
+# Bing site verification: deployed from public/ but kept out of the repository
+BingSiteAuth.xml

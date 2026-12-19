@@ -138,7 +138,12 @@ export function ShortenForm({ onSwitchCreation }: ShortenFormProps = {}) {
 					<p className="mt-4 max-w-[42ch] text-base leading-relaxed text-muted">
 						{t('links.shortener.body')}
 					</p>
-					<div className="mt-6">
+					{/*
+						The quota widget resolves from a one-line spinner into a card.
+						Reserving the card's height keeps the form below it from moving
+						when the request settles.
+					*/}
+					<div className="mt-6 min-h-[4.5rem]">
 						<QuotaIndicator state={quotaState} onRetry={reloadQuota} />
 					</div>
 				</div>

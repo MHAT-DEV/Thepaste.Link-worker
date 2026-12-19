@@ -49,6 +49,7 @@ interface BioPageRow {
 	account_avatar_key: string | null;
 	password_hash: string | null;
 	password_version: number;
+	guest_key_hash: string | null;
 	theme: string;
 	background: string;
 	text_color: string;
@@ -73,13 +74,14 @@ interface BioLinkRow {
 const MEMBER_PAGE_SELECT = `SELECT p.id, p.user_id, p.username, p.title,
 	p.description, p.avatar_key, p.avatar_mode, u.avatar_key AS account_avatar_key,
 	p.password_hash, p.password_version, p.theme, p.background, p.text_color, p.accent_color,
-	p.is_published, p.created_at, p.updated_at
+	p.is_published, p.created_at, p.updated_at, NULL AS guest_key_hash
 	FROM member_bio_pages p
 	INNER JOIN users u ON u.id = p.user_id`;
 
 const GUEST_PAGE_SELECT = `SELECT id, NULL AS user_id, username, title, description, avatar_key,
 	'custom' AS avatar_mode, NULL AS account_avatar_key, password_hash, password_version,
-	theme, background, text_color, accent_color, is_published, created_at, updated_at
+	theme, background, text_color, accent_color, is_published, created_at, updated_at,
+	guest_key_hash
 	FROM guest_bio_pages`;
 
 function pageTable(owner: BioOwner): 'member_bio_pages' | 'guest_bio_pages' {
@@ -1054,11 +1056,32 @@ export async function deleteBioLink(
 	}
 }
 
+function encodeHex(bytes: Uint8Array): string {
+	return Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('');
+}
+
+/**
+ * Opaque, non-reversible click locator. It keeps raw page/link IDs out of
+ * public responses while remaining stable for a given page and link.
+ */
+async function bioLinkClickToken(pageId: string, linkId: string): Promise<string> {
+	const digest = await crypto.subtle.digest(
+		'SHA-256',
+		new TextEncoder().encode(`bio-click:${pageId}:${linkId}`),
+	);
+	return encodeHex(new Uint8Array(digest).slice(0, 12));
+}
+
 export async function getPublicBioPage(
 	db: D1Database,
 	username: string,
 	origin: string,
 	viewer: { request: Request; userId: string | null },
+	onView?: (info: {
+		pageId: string;
+		ownerUserId: string | null;
+		guestKeyHash: string | null;
+	}) => void,
 ): Promise<PublicBioPageData> {
 	if (!isBioUsername(username)) {
 		throw new ApiProblem(404, API_ERROR_CODES.BIO_NOT_FOUND);
@@ -1107,6 +1130,14 @@ export async function getPublicBioPage(
 		if (!authorized) throw passwordRequiredProblem();
 	}
 
+	if (!isOwner) {
+		onView?.({
+			pageId: row.id,
+			ownerUserId: row.user_id,
+			guestKeyHash: row.user_id === null ? row.guest_key_hash : null,
+		});
+	}
+
 	const theme = safeThemeConfig(row);
 	const links: PublicBioLink[] = [];
 	for (const link of linkRows) {
@@ -1117,6 +1148,7 @@ export async function getPublicBioPage(
 			title: link.title,
 			destinationUrl: destination.url,
 			icon: safeIcon(link.icon),
+			clickUrl: `/api/bio/click/${encodeURIComponent(row.username)}/${await bioLinkClickToken(row.id, link.id)}`,
 		});
 	}
 
@@ -1130,6 +1162,92 @@ export async function getPublicBioPage(
 		theme,
 		links,
 	};
+}
+
+export interface PublicBioLinkTarget {
+	pageId: string;
+	ownerUserId: string | null;
+	guestKeyHash: string | null;
+	passwordHash: string | null;
+	passwordVersion: number;
+	linkId: string;
+	destinationUrl: string;
+}
+
+/**
+ * Resolves a click-tracking target. The destination always comes from the
+ * stored link row, never from the request, so the endpoint cannot become an
+ * open redirect. Inactive links and unpublished pages are invisible.
+ */
+export async function findPublicBioLinkTarget(
+	db: D1Database,
+	username: string,
+	clickToken: string,
+): Promise<PublicBioLinkTarget | null> {
+	if (!isBioUsername(username) || !/^[0-9a-f]{24}$/.test(clickToken)) return null;
+
+	const memberPage = await db
+		.prepare(
+			`SELECT p.id AS page_id, p.user_id AS owner_user_id, NULL AS guest_key_hash,
+				p.password_hash, p.password_version
+			 FROM member_bio_pages p
+			 INNER JOIN users u ON u.id = p.user_id
+			 WHERE p.username = ? AND p.is_published = 1 AND u.status = 'active'
+			 LIMIT 1`,
+		)
+		.bind(username)
+		.first<{
+			page_id: string;
+			owner_user_id: string | null;
+			guest_key_hash: string | null;
+			password_hash: string | null;
+			password_version: number;
+		}>();
+
+	const page =
+		memberPage ??
+		(await db
+			.prepare(
+				`SELECT id AS page_id, NULL AS owner_user_id, guest_key_hash,
+					password_hash, password_version
+				 FROM guest_bio_pages
+				 WHERE username = ? AND is_published = 1
+				 LIMIT 1`,
+			)
+			.bind(username)
+			.first<{
+				page_id: string;
+				owner_user_id: string | null;
+				guest_key_hash: string | null;
+				password_hash: string | null;
+				password_version: number;
+			}>());
+	if (!page) return null;
+
+	const linkTable = page.owner_user_id !== null ? 'member_bio_links' : 'guest_bio_links';
+	const pageColumn = page.owner_user_id !== null ? 'bio_page_id' : 'guest_bio_page_id';
+	const links = await db
+		.prepare(
+			`SELECT id, destination_url FROM ${linkTable}
+			 WHERE ${pageColumn} = ? AND is_active = 1
+			 ORDER BY sort_order ASC, created_at ASC, id ASC`,
+		)
+		.bind(page.page_id)
+		.all<{ id: string; destination_url: string }>();
+
+	for (const link of links.results ?? []) {
+		if ((await bioLinkClickToken(page.page_id, link.id)) !== clickToken) continue;
+		return {
+			pageId: page.page_id,
+			ownerUserId: page.owner_user_id,
+			guestKeyHash: page.owner_user_id === null ? page.guest_key_hash : null,
+			passwordHash: page.password_hash,
+			passwordVersion: page.password_version,
+			linkId: link.id,
+			destinationUrl: link.destination_url,
+		};
+	}
+	return null;
 }
 
 function ensureBioUniqueConflict(error: unknown): never {

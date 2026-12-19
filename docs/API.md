@@ -385,8 +385,9 @@ Full details, schema, avatar/R2 behavior, and frontend notes live in [BIO.md](BI
 
 ### Public endpoints
 
-- `GET /api/bio/:username` and `GET /api/bio/profile/:username` (collision-free form for usernames matching management segments `links`, `avatar`, `profile`, `me`, `claim`) return only `{ username, title, description, avatarUrl, theme { theme, background, textColor, accentColor }, links: [{ title, destinationUrl, icon }] }` for published member pages of active accounts or published guest pages. Unknown, malformed, unpublished, or disabled-account usernames return `404 BIO_NOT_FOUND`. Disabled links and unsafe stored destinations are excluded; `links` retains stored order and the UI shows the first 5 active links plus an accessible More toggle only when more than 5 exist.
+- `GET /api/bio/:username` and `GET /api/bio/profile/:username` (collision-free form for usernames matching management segments `links`, `avatar`, `profile`, `me`, `claim`) return only `{ username, title, description, avatarUrl, theme { theme, background, textColor, accentColor }, links: [{ title, destinationUrl, icon, clickUrl }] }` for published member pages of active accounts or published guest pages. Unknown, malformed, unpublished, or disabled-account usernames return `404 BIO_NOT_FOUND`. Disabled links and unsafe stored destinations are excluded; `links` retains stored order and the UI shows the first 5 active links plus an accessible More toggle only when more than 5 exist. `clickUrl` is the first-party `/api/bio/click/:username/:linkId` path; the destination is re-validated server-side when it is used.
 - `GET /api/bio/avatar/:username` serves the raster avatar of a published profile (member or guest) with the `image` security profile, `Cache-Control: no-store`, and `X-Content-Type-Options: nosniff`; otherwise `404 BIO_NOT_FOUND`.
+- `GET /api/bio/click/:username/:clickToken` records an aggregate Bio link click and `302` redirects to the stored, normalized destination. `clickToken` is an opaque, non-reversible 24-hex locator derived from the page and link; raw link IDs are never exposed. The endpoint never accepts a destination from the request, so it cannot become an open redirect. Inactive links, unpublished pages, invalid destinations, and pages whose password grant is missing return `404 BIO_LINK_NOT_FOUND` or `401 PASSWORD_REQUIRED`. The endpoint is fixed-window rate limited (120 per minute per client) and analytics failure never blocks the redirect.
 - Public profile data never includes page/link IDs, `user_id`, timestamps, flags, email, password material, or session data.
 
 ## Limitations (API)
@@ -428,7 +429,7 @@ Full details, schema, avatar/R2 behavior, and frontend notes live in [BIO.md](BI
 
 ### Legacy compatibility
 
-- `/links`, `/pastes`, `/dashboard/links`, `/dashboard/pastes`, `/dashboard/pages` still render their existing/updated managers; `/dashboard` is the unified overview with `/dashboard/usage`, `/dashboard/settings`, `/dashboard/security`, `/dashboard/feedback`, and permission-gated `/dashboard/moderation`, `/dashboard/reports`, `/dashboard/system`, `/dashboard/system/users`, `/dashboard/system/audit`.
+- `/links`, `/pastes`, `/dashboard/links`, `/dashboard/pastes`, `/dashboard/pages` still render their existing/updated managers; `/dashboard` is the unified overview with `/dashboard/analytics`, `/dashboard/usage`, `/dashboard/settings`, `/dashboard/security`, `/dashboard/feedback`, and permission-gated `/dashboard/moderation`, `/dashboard/reports`, `/dashboard/system`, `/dashboard/system/analytics`, `/dashboard/system/users`, `/dashboard/system/audit`.
 
 ## Feature improvements: preferences, public stats, appeals
 
@@ -441,9 +442,19 @@ Full details, schema, avatar/R2 behavior, and frontend notes live in [BIO.md](BI
 ### Public platform statistics
 
 - `GET /api/public/stats` — read-only, unauthenticated aggregate endpoint. Response fields are exactly:
-  `{ short_urls_total, bio_profiles_total, paste_shares_total, updated_at }`.
-- Counts come from the single-row maintained `platform_stats` aggregate table updated by D1 triggers on eligible inserts/deletes (short links, all member/guest Bio pages, and pastes including public/unlisted/private). No full-table scan runs per request. The endpoint returns `Cache-Control: public, max-age=30, stale-while-revalidate=60` and never exposes contents, identifiers, or private details.
-- `/api/health` remains available for internal monitoring and automated checks; the public homepage now shows three statistics cards instead of a user-facing System Status widget.
+  `{ short_urls_total, bio_profiles_total, paste_shares_total, registered_members_total, updated_at }`.
+- The first three counts come from the single-row maintained `platform_stats` aggregate table updated by D1 triggers on eligible inserts/deletes (short links, all member/guest Bio pages, and pastes including public/unlisted/private). `registered_members_total` is `COUNT(*)` of `users` with `status = 'active'`; guest identities are not users, and deleted accounts have no row. No full-table scan runs per request. The endpoint returns `Cache-Control: public, max-age=30, stale-while-revalidate=60` and never exposes contents, identifiers, or private details.
+- `/api/health` remains available for internal monitoring and automated checks; the public homepage shows four operational statistics cards instead of a user-facing System Status widget. These counters are independent of the delayed analytics system.
+
+### Delayed analytics
+
+First-party statistics with a mandatory server-side 24-hour cutoff (`created_at <= now - 24h`, inclusive). Clients send only `period` (`7d`, `30d`, `90d`, `custom`) and, for custom ranges, Bangkok calendar dates `from`/`to` (`YYYY-MM-DD`, maximum 90 days). Any other parameter is ignored; the cutoff cannot be requested or overridden.
+
+- `GET /api/analytics/overview` — member or guest aggregate report. Member scope is the session's `owner_user_id`, guest scope is the hashed guest cookie. Returns `{ generatedAt, cutoff, latestEventAt, period, range { from, to, fromDay, toDay, timezone }, delayHours: 24, totals { views, uniqueVisitors, shortLinkViews, pasteViews, bioViews, bioLinkClicks, viewsToday, viewsThisWeek, viewsThisMonth }, timeseries, byContentType, devices, browsers, operatingSystems, countries, referrers, topContent, bioPerformance }`.
+- `GET /api/analytics/items/:contentType/:id` (`short_link`, `paste`, `bio`) — owner-scoped item report with the same cutoff and breakdowns plus `bioLinks: [{ id, title, clicks }]` for Bio pages. Cross-owner requests return the content type's normal 404. Administrators with the session tier may inspect an item; private titles are replaced with generic labels.
+- `GET /api/admin/analytics` — platform-wide report for `system.read`. Adds `storage { rawEvents, dailyRows, rejectionRows, estimatedBytes, oldestEventAt, newestEventAt, rawRetentionDays, dailyRetentionDays }` and `processing { acceptedEvents, rejectedEvents, rejectionsByReason }`. Ranked lists include public content only. This endpoint also runs the idempotent retention pass.
+- No event-submission endpoint exists. Events are recorded by the Worker on Short URL destination redirects, public Text Share views, public Bio Page views, and Bio link clicks.
+- Raw analytics events are retained 92 days (90-day reporting window plus the 24-hour delay and margin), daily aggregates 730 days, and rejection counters 180 days. Visitor identifiers are daily-rotating HMAC values; raw IP addresses, user agents, cookies, content, and full referrer URLs are never stored.
 
 ### Agent discovery resources
 

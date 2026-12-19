@@ -1,6 +1,7 @@
 import { Share2, X } from 'lucide-react';
 import { useEffect, useId, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { copyTextToClipboard } from '../../lib/clipboard';
 import {
 	buildShareTargets,
 	invokeNativeShare,
@@ -12,7 +13,7 @@ import { buttonClass } from '../../lib/ui';
 
 interface SharePanelProps {
 	url: string;
-	resourceType: 'link' | 'paste';
+	resourceType: 'link' | 'paste' | 'bio';
 	title?: string;
 	requiresPassword: boolean;
 	isPrivate?: boolean;
@@ -68,6 +69,7 @@ export function SharePanel({
 	const { t } = useTranslation();
 	const [open, setOpen] = useState(false);
 	const [status, setStatus] = useState<'failed' | null>(null);
+	const [copyStatus, setCopyStatus] = useState<'link' | 'text' | 'failed' | null>(null);
 	const panelId = useId();
 	const publicTitle = isPrivate ? undefined : title;
 	const shareText = useMemo(() => {
@@ -98,14 +100,25 @@ export function SharePanel({
 
 	const handleNativeShare = async () => {
 		const nativeTitle =
-			publicTitle ?? (resourceType === 'paste' ? 'thePaste.link Text Share' : 'thePaste.link Short Link');
+			publicTitle ??
+			(resourceType === 'paste'
+				? 'thePaste.link Text Share'
+				: resourceType === 'bio'
+					? 'thePaste.link Bio Page'
+					: 'thePaste.link Short Link');
 		const outcome = await invokeNativeShare(nativeNavigator, {
 			title: nativeTitle,
 			text: shareText,
 			url,
 		});
+		// A cancelled share is a normal choice: never copy or nag afterwards.
 		if (outcome === 'failed') setStatus('failed');
 		else setStatus(null);
+	};
+
+	const handleCopy = async (kind: 'link' | 'text') => {
+		const ok = await copyTextToClipboard(kind === 'link' ? url : shareText);
+		setCopyStatus(ok ? kind : 'failed');
 	};
 
 	return (
@@ -115,10 +128,11 @@ export function SharePanel({
 				onClick={() => {
 					setOpen((current) => !current);
 					setStatus(null);
+					setCopyStatus(null);
 				}}
 				aria-expanded={open}
 				aria-controls={panelId}
-				aria-label={t('share.panelLabel')}
+				aria-label={t(`share.panelLabels.${resourceType}`)}
 				className={buttonClass('secondary', 'sm', 'min-h-10')}
 			>
 				<Share2 className="size-4" aria-hidden="true" />
@@ -128,7 +142,7 @@ export function SharePanel({
 				<div
 					id={panelId}
 					role="region"
-					aria-label={t('share.panelLabel')}
+					aria-label={t(`share.panelLabels.${resourceType}`)}
 					className="share-panel"
 				>
 					<div className="mb-2 flex items-center justify-between gap-2">
@@ -153,6 +167,32 @@ export function SharePanel({
 							<Share2 className="size-4" aria-hidden="true" />
 							{t('share.native')}
 						</button>
+					) : null}
+					<div className="mt-2 grid grid-cols-2 gap-2">
+						<button
+							type="button"
+							onClick={() => void handleCopy('link')}
+							className="share-target"
+						>
+							{t('share.copyLink')}
+						</button>
+						<button
+							type="button"
+							onClick={() => void handleCopy('text')}
+							className="share-target"
+						>
+							{t('share.copyText')}
+						</button>
+					</div>
+					{copyStatus ? (
+						<p
+							role="status"
+							className={`mt-2 text-sm font-medium ${
+								copyStatus === 'failed' ? 'text-danger' : 'text-success'
+							}`}
+						>
+							{copyStatus === 'failed' ? t('share.copyFailed') : t('share.copied')}
+						</p>
 					) : null}
 					{status === 'failed' ? (
 						<p role="alert" className="mt-2 text-sm font-medium text-danger">

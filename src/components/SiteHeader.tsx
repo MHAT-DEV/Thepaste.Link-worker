@@ -185,7 +185,13 @@ export function SiteHeader() {
 							</li>
 						</ul>
 					</nav>
-					<div className="mt-3 flex flex-wrap items-center gap-2 border-t border-line pt-3 lg:order-3 lg:ml-auto lg:mt-0 lg:border-0 lg:pt-0">
+					{/*
+						At lg the controls always need their own row: brand + nav + auth controls
+						never fit on one line inside the 76rem shell. Reserving that row from the
+						first paint keeps the header height independent of the async auth state,
+						so resolving the session cannot shift the page (CLS).
+					*/}
+					<div className="mt-3 flex flex-wrap items-center gap-2 border-t border-line pt-3 lg:order-3 lg:mt-0 lg:basis-full lg:justify-end lg:border-0 lg:pt-0">
 						<UserMenu />
 						<LanguageSelector />
 						<ThemeSelector compact />

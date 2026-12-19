@@ -181,7 +181,7 @@ Because inline styles are blocked by CSP, theme/palette rendering uses static cl
 - No server-side image resizing/optimization or EXIF stripping/crop pipeline; only bounded raster uploads.
 - Curated palettes/themes are intentionally finite; no arbitrary colour picker/CSS.
 - Reordering uses accessible up/down controls, not drag-and-drop.
-- One bio page per guest browser; member page caps are tier-based: Free 5, Moderator 10, Administrator unlimited. Max 10 links per page for every tier (legacy >10 rows preserved, additions blocked); no per-link click analytics.
+- One bio page per guest browser; member page caps are tier-based: Free 5, Moderator 10, Administrator unlimited. Max 10 links per page for every tier (legacy >10 rows preserved, additions blocked). Bio link clicks are aggregated by the separate delayed analytics system; the Bio page itself keeps no operational click counter.
 
 ## Phase 2: multi-profile Bio, avatars, passwords
 

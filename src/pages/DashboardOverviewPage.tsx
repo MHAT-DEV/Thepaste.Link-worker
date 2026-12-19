@@ -1,4 +1,4 @@
-import { ArrowRight, ClipboardPaste, Contact, Link2 } from 'lucide-react';
+import { ArrowRight, ChartColumn, ClipboardPaste, Contact, Link2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
@@ -157,6 +157,7 @@ export function DashboardOverviewPage() {
 						{ to: '/dashboard/links', key: 'links', icon: Link2 },
 						{ to: '/dashboard/pastes', key: 'pastes', icon: ClipboardPaste },
 						{ to: '/dashboard/pages', key: 'pages', icon: Contact },
+						{ to: '/dashboard/analytics', key: 'analytics', icon: ChartColumn },
 						{ to: '/', key: 'workspace', icon: ArrowRight },
 					].map((action) => {
 						const Icon = action.icon;

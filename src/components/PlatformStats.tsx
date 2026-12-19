@@ -1,4 +1,4 @@
-import { ClipboardPaste, Contact, Link2, type LucideIcon } from 'lucide-react';
+import { ClipboardPaste, Contact, Link2, Users, type LucideIcon } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { fetchPublicStats, normalizeApiError } from '../lib/api';
@@ -6,7 +6,11 @@ import { plainEyebrowClass, sectionTitleClass, staggerClass } from '../lib/ui';
 import type { PlatformStatsData } from '../shared/stats';
 
 interface StatCard {
-	key: 'short_urls_total' | 'bio_profiles_total' | 'paste_shares_total';
+	key:
+		| 'short_urls_total'
+		| 'bio_profiles_total'
+		| 'paste_shares_total'
+		| 'registered_members_total';
 	icon: LucideIcon;
 }
 
@@ -14,6 +18,7 @@ const CARDS: readonly StatCard[] = [
 	{ key: 'short_urls_total', icon: Link2 },
 	{ key: 'bio_profiles_total', icon: Contact },
 	{ key: 'paste_shares_total', icon: ClipboardPaste },
+	{ key: 'registered_members_total', icon: Users },
 ];
 
 type StatsState =
@@ -63,7 +68,7 @@ export function PlatformStats() {
 				</p>
 			) : (
 				<dl
-					className={`${staggerClass} mt-6 grid gap-4 sm:grid-cols-3`}
+					className={`${staggerClass} mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4`}
 					aria-busy={state.status === 'loading'}
 				>
 					{CARDS.map((card) => {
@@ -95,7 +100,7 @@ export function PlatformStats() {
 										<>
 											<span className="sr-only">{t('home.stats.loading')}</span>
 											<span
-												className="inline-block h-9 w-20 animate-pulse rounded-pill bg-sunken align-middle motion-reduce:animate-none"
+												className="inline-block h-10 w-20 animate-pulse rounded-pill bg-sunken align-middle motion-reduce:animate-none"
 												aria-hidden="true"
 											/>
 										</>

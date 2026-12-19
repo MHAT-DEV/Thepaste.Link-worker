@@ -220,6 +220,11 @@ export interface PublicBioLink {
 	title: string;
 	destinationUrl: string;
 	icon: BioLinkIconId;
+	/**
+	 * First-party click-tracking path for published public pages. Absent in
+	 * dashboard previews, which link straight to the destination.
+	 */
+	clickUrl?: string | null;
 }
 
 export interface PublicBioPageData {
@@ -367,7 +372,8 @@ export function isPublicBioLink(value: unknown): value is PublicBioLink {
 	return (
 		isString(value.title) &&
 		isString(value.destinationUrl) &&
-		isBioLinkIconId(value.icon)
+		isBioLinkIconId(value.icon) &&
+		(value.clickUrl === undefined || value.clickUrl === null || isString(value.clickUrl))
 	);
 }
 

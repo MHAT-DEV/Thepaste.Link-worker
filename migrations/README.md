@@ -2,7 +2,7 @@
 
 Migrations in this directory are **data-preserving**. Never edit a migration after it has been applied to a remote database; add a new numbered file instead.
 
-Current schema head: **`0012_member_tiers.sql` (schema version 12)**. `app_meta.schema_version` records the head; it is documentation and test metadata, not a runtime feature flag. The Worker never reads it.
+Current schema head: **`0013_analytics.sql` (schema version 13)**. `app_meta.schema_version` records the head; it is documentation and test metadata, not a runtime feature flag. The Worker never reads it.
 
 > [!NOTE]
 > `0012` replaces one trigger (`DROP TRIGGER` + recreate) and `0007` drops only its own temporary verification table. No migration deletes or rewrites application rows.
@@ -21,6 +21,7 @@ Current schema head: **`0012_member_tiers.sql` (schema version 12)**. `app_meta.
 - `0010_abuse_identity.sql` - Additive guest abuse-signal history: `guest_identity_registry` (HMAC IP/network pseudonyms, risk score, temporary restriction) and `abuse_events` (append-only HMAC-only audit rows), with bounded lookup indexes and `schema_version = 10`. No existing table, row, trigger, or index is changed.
 - `0011_admin_bootstrap.sql` - Additive administrator bootstrap: `users.must_change_password` default `0`, `admin_bootstrap` single-row permanent guard plus encrypted one-time credentials, `security_audit_events`, a `user_roles(role)` index, and `schema_version = 11`. Existing users, roles, sessions, and content are preserved.
 - `0012_member_tiers.sql` - Replaces only the member Bio page cap trigger with a tier-aware guard (Free 5, Moderator 10, Administrator unlimited) and sets `schema_version = 12`. No user, role, page, link, or content row changes.
+- `0013_analytics.sql` - Additive delayed-analytics storage: scoped aggregate events, long-term daily aggregates, and coarse rejection counters with bounded indexes. No existing table, row, trigger, index, or operational counter changes. See below.
 
 ## Rules
 
@@ -114,3 +115,14 @@ Data-preserving trigger replacement; no table, column, index, or row is dropped:
 - sets `app_meta.schema_version = '12'`.
 
 The Worker also checks the live tier before every create/claim, so mixed-version rollout is safe: the previous Worker keeps the 5-page application cap while the new trigger can only be more permissive for elevated roles. Rollback to the previous Worker does not remove pages and simply restores the 5-page application cap. Existing pages are never deleted or rewritten when a role changes.
+
+## 0013_analytics.sql
+
+Additive analytics migration; no existing table, row, trigger, index, or counter is dropped or rewritten:
+
+- creates `analytics_events`, a scoped append-only event table. Exactly one of `owner_user_id` or `guest_key_hash` is set; `visitor_key` is a 64-hex daily-rotating HMAC; dimensions are fixed enum/host buckets; `created_at` is a 24-character UTC ISO timestamp;
+- creates indexes for timestamp ranges, member scope, guest scope, content lookup, and day/visitor grouping;
+- creates `analytics_daily` for long-term per-day/per-content aggregates and `analytics_rejections` for identifier-free per-day/reason counters;
+- sets `app_meta.schema_version = '13'`.
+
+The migration does not modify `platform_stats`, `short_links.click_count`, or any homepage counter. The previous Worker ignores the new tables, so it is a safe rollback target. Apply `0013` (expand), verify, then deploy the Worker that writes and reads it. Rollback is a restore from backup; never drop tables or delete rows as a rollback strategy. Retention is implemented in the Worker (`runAnalyticsMaintenance`) and requires no schema change.

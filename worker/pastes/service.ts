@@ -294,7 +294,11 @@ export async function getPasteById(
 	principal: LinkPrincipal | null,
 	id: string,
 	nowMs = Date.now(),
-	access?: { request: Request },
+	access?: {
+		request: Request;
+		/** Called only for eligible public views by someone other than the owner. */
+		onView?: (scope: { ownerUserId: string | null; guestKeyHash: string | null }) => void;
+	},
 ): Promise<PasteData> {
 	if (!PASTE_ID_PATTERN.test(id)) {
 		throw new ApiProblem(404, API_ERROR_CODES.PASTE_NOT_FOUND);
@@ -325,6 +329,12 @@ export async function getPasteById(
 		// Content, title and metadata never leave the Worker before the grant
 		// is verified.
 		if (!authorized) throw passwordRequiredProblem();
+	}
+	if (row.visibility === 'public' && !isOwner) {
+		access?.onView?.({
+			ownerUserId: row.owner_user_id,
+			guestKeyHash: row.guest_key_hash,
+		});
 	}
 	return toPasteData(row, isOwner);
 }

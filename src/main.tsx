@@ -1,7 +1,6 @@
 import '@fontsource-variable/anuphan';
 import '@fontsource-variable/jetbrains-mono';
 import './styles/index.css';
-import './styles/docs.css';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { I18nextProvider } from 'react-i18next';

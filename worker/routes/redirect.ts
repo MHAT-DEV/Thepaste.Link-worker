@@ -11,6 +11,7 @@ import {
 import { ApiProblem } from '../http/problem';
 import { applySecurityHeaders, type SecurityProfile } from '../http/security';
 import { findActiveLinkByCode, incrementLinkClickCount } from '../links/service';
+import { recordAnalyticsEvent } from '../analytics/service';
 
 function applyShortLinkHeaders(
 	response: Response,
@@ -360,6 +361,18 @@ export async function handleShortLinkRoute(
 				}),
 			);
 		}
+
+		// Delayed analytics is recorded off the response path so it can never
+		// delay or break the redirect. It is a separate system from click_count.
+		ctx.waitUntil(
+			recordAnalyticsEvent(env.DB, env, request, {
+				eventType: 'view',
+				contentType: 'short_link',
+				contentId: target.id,
+				ownerUserId: target.ownerUserId,
+				guestKeyHash: target.guestKeyHash,
+			}).catch(() => false),
+		);
 
 		const headers = new Headers({
 			Location: target.destination,

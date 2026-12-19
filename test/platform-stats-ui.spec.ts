@@ -54,24 +54,25 @@ describe('homepage platform statistics semantics', () => {
 		const list = parseDescriptionList(html);
 
 		expect(list.tag).toBe('dl');
-		expect(list.children).toHaveLength(3);
+		expect(list.children).toHaveLength(4);
 		for (const group of list.children) {
 			expect(group.tag).toBe('div');
 			expect(group.children.map((child) => child.tag)).toEqual(['dt', 'dd']);
 		}
 	});
 
-	it('renders the three statistic labels in dt and values in dd', async () => {
+	it('renders the four statistic labels in dt and values in dd', async () => {
 		const html = await renderStats('en');
 		const termBlocks = [...html.matchAll(/<dt\b[^>]*>([\s\S]*?)<\/dt>/g)].map(
 			(match) => match[1],
 		);
-		expect(termBlocks).toHaveLength(3);
-		expect(html.match(/<dd\b/g)).toHaveLength(3);
+		expect(termBlocks).toHaveLength(4);
+		expect(html.match(/<dd\b/g)).toHaveLength(4);
 		for (const label of [
 			'Short URLs created',
 			'Bio profiles created',
 			'Text shares created',
+			'Registered members',
 		]) {
 			expect(termBlocks.some((block) => block.includes(label))).toBe(true);
 		}
@@ -80,14 +81,14 @@ describe('homepage platform statistics semantics', () => {
 	it('announces loading with aria-busy and screen-reader text instead of aria-label on a span', async () => {
 		const html = await renderStats('en');
 		expect(html).toContain('aria-busy="true"');
-		expect(html.match(/Loading platform statistics/g)).toHaveLength(3);
+		expect(html.match(/Loading platform statistics/g)).toHaveLength(4);
 		expect(html).not.toContain('aria-label="Loading platform statistics"');
 	});
 
 	it('keeps the semantic structure in Thai', async () => {
 		const html = await renderStats('th');
 		const list = parseDescriptionList(html);
-		expect(list.children).toHaveLength(3);
+		expect(list.children).toHaveLength(4);
 		for (const group of list.children) {
 			expect(group.children.map((child) => child.tag)).toEqual(['dt', 'dd']);
 		}

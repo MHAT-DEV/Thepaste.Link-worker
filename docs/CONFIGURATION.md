@@ -21,7 +21,7 @@ Never commit values. Names only:
 | Secret | Required | Purpose | Where documented |
 |---|---|---|---|
 | `ADMIN_BOOTSTRAP_SECRET` | Yes for administrator bootstrap | Encrypts one-time admin credentials and authenticates `POST /api/admin/bootstrap/claim` | [ADMIN.md](ADMIN.md) |
-| `ABUSE_HMAC_SECRET` | Recommended | Keyed HMAC for IP/network abuse pseudonyms; a development fallback exists when unset | [ABUSE.md](ABUSE.md) |
+| `ABUSE_HMAC_SECRET` | Recommended | Keyed HMAC for IP/network abuse pseudonyms and daily-rotating analytics visitor keys; a development fallback exists when unset | [ABUSE.md](ABUSE.md), [ANALYTICS.md](ANALYTICS.md) |
 | `TURNSTILE_SECRET_KEY` | Optional | Server-side Turnstile verification when a client token and site key exist | [ABUSE.md](ABUSE.md) |
 
 Production:

@@ -9,7 +9,7 @@ The matrix is written before implementation and is verified against the built ap
 1. **Static assets are served without invoking the Worker whenever possible.** Requests for hashed bundles and root public files must stay free and fast.
 2. **API and legacy Worker routes always invoke the Worker.** `/api/*`, `/message`, and `/random` are owned by the Worker.
 3. **The Worker runs first for root-level paths that may be short links.** `GET/HEAD /:code` is resolved by the Worker before the SPA fallback can return `index.html`: active links serve the `200` HTML countdown page, `GET /:code/go` returns the `302` redirect and increments clicks, and unknown/disabled/expired codes return a plain `404`. `/:code/go` never falls through to assets/SPA.
-4. **Reserved SPA routes never invoke the Worker.** They are served the SPA shell directly by Static Assets. React Router renders the page and the page calls the API for data.
+4. **Reserved SPA routes never invoke the Worker, except the two dynamic public pages that need server-readable metadata.** They are served the SPA shell directly by Static Assets. React Router renders the page and the page calls the API for data. `/p/*` and `/u/*` run through the Worker first so social crawlers that do not execute JavaScript still receive Open Graph and X card tags; the Worker then serves the same SPA shell.
 5. **Unknown nested paths reach the Worker, then fall back to the SPA.** Root-level single segments that are not reserved are short-code candidates; unknown ones return plain 404 instead of the SPA shell. Nested unknown paths still use `env.ASSETS.fetch(request)` and render the translated SPA not-found page.
 6. **No catch-all Worker-first mode.** `run_worker_first` is never `true`; it is an allow-list with negative patterns so assets remain asset-first.
 
@@ -47,9 +47,7 @@ The matrix is written before implementation and is verified against the built ap
 		"!/docs",
 		"!/docs/*",
 		"!/feedback",
-		"!/feedback/*",
-		"!/p/*",
-		"!/u/*"
+		"!/feedback/*"
 	]
 }
 ```
@@ -77,8 +75,8 @@ Cloudflare's routing rules for this configuration:
 | `GET /links` and `/links/*` | No (`!/links`, `!/links/*`) | Static Assets SPA fallback | SPA shell; React guest/member link manager |
 | `GET /dashboard` and `/dashboard/*` | No (`!/dashboard`, `!/dashboard/*`) | Static Assets SPA fallback | SPA shell; protected overview, links, pastes, Bio pages, usage, settings, security, feedback, plus permission-gated moderation, reports, system, system/users, and system/audit |
 | `GET /admin` and `/admin/*` | No (`!/admin`, `!/admin/*`) | Static Assets SPA fallback | SPA shell; legacy paths redirect to `/dashboard/system`. System management lives inside the protected unified dashboard. |
-| `GET /p/:pasteId` | No (`!/p/*`) | Static Assets SPA fallback | SPA shell; public Text Sharing viewer loads `GET /api/pastes/:id` |
-| `GET /u/:username` | No (`!/u/*`) | Static Assets SPA fallback | SPA shell; public Link-in-Bio page loads `GET /api/bio/:username` (home for `/u/:username`) |
+| `GET /p/:pasteId` | Yes (no exemption) | Worker metadata route, then `ASSETS` for the shell | Server-injected Open Graph / X metadata for public pastes; generic `noindex` for private, unlisted, password-protected, expired, or missing content. SPA viewer then loads `GET /api/pastes/:id`. |
+| `GET /u/:username` | Yes (no exemption) | Worker metadata route, then `ASSETS` for the shell | Server-injected profile metadata for published public pages; generic `noindex` for unpublished, password-protected, or missing pages. SPA page loads `GET /api/bio/:username`. |
 | `GET /docs` and `/docs/*` | No (`!/docs`, `!/docs/*`) | Static Assets SPA fallback | SPA shell; bilingual documentation centre with wiki layout, search, FAQ, and article routes |
 | `GET /docs/workflow.svg` | No (`!/docs/*`) | Static Assets | Documentation illustration asset |
 | `GET /feedback`, `/feedback/new`, `/feedback/mine`, `/feedback/:reference` | No (`!/feedback`, `!/feedback/*`) | Static Assets SPA fallback | SPA shell; Feedback Centre pages calling `/api/feedback/*` |
@@ -168,7 +166,8 @@ After `npm run build` and `npm run preview`:
 - `GET /api/health` returns JSON with `200`, `Cache-Control: no-store`, security headers, and `X-Request-Id`.
 - `GET /` returns HTML without `X-Request-Id` (asset-first).
 - A hashed file under `/assets/*` returns without `X-Request-Id` and has an immutable cache header.
-- `GET /login`, `GET /links`, `GET /dashboard/links`, `GET /dashboard/pages`, `GET /p/demo`, and `GET /u/demo` return the SPA shell without `X-Request-Id`.
+- `GET /login`, `GET /links`, `GET /dashboard/links`, `GET /dashboard/pages` return the SPA shell without `X-Request-Id`.
+- `GET /p/:pasteId` and `GET /u/:username` return the SPA shell with `X-Request-Id` and server-rendered metadata in the HTML head: public content is indexable with a canonical URL, restricted content is generic `noindex` with no title or body. The response must keep the `html` CSP and never include private content.
 - `GET /api/bio/demo` returns a JSON success envelope for a published member or guest Bio page and `404 BIO_NOT_FOUND` for unpublished/unknown usernames; `GET /api/bio/me` uses the guest cookie when signed out (`404 BIO_NOT_FOUND` when the guest has no page) and requires member/guest CSRF on mutations; `POST /api/bio/claim` requires an active member session + guest cookie + CSRF.
 - `GET /api/bio/avatar/:username` returns raster bytes with `Cache-Control: no-store`, `X-Content-Type-Options: nosniff`, and the `image` CSP for a published profile with an avatar; `404` otherwise (including SVG/unsupported objects).
 - The root HTML has `<html lang="th">` by default; the frontend resolves saved preference or Thai without browser auto-selection.
@@ -184,12 +183,12 @@ After `npm run build` and `npm run preview`:
 ## Known trade-offs
 
 - Unknown nested paths (`/foo/bar`) also reach the Worker because the Cloudflare pattern language supports wildcard matching, not single-segment matching. Known SPA routes are excluded, so normal navigation and static traffic do not pay this cost.
-- `/p/*` and `/u/*` are served asset-first. Their data is loaded through `/api/*`; authorization for private pastes is enforced by the API, not by the HTML shell.
+- `/p/*` and `/u/*` invoke the Worker first to inject server-readable social metadata, then serve the SPA shell from `ASSETS`. The data APIs remain separately authorized; the HTML shell never contains private paste text or Bio content.
 - `/appeal` / `/appeal/*` and `/bio` / `/bio/*` are reserved root segments and asset-first SPA routes (`!/appeal`, `!/appeal/*`, `!/bio`, `!/bio/*` in `wrangler.jsonc`). `/bio/manage` is the guest Bio management route, and `/dashboard/*` remains protected member-only SPA navigation. `appeal` and `bio` are never valid short-link codes or aliases.
 - Public aggregate statistics load from `GET /api/public/stats`; `/api/health` remains Worker-handled for internal monitoring and automated checks, while the homepage no longer shows a user-facing System Status widget.
 - Link-in-bio pages use `/u/:username` instead of `/@:username`. During preview verification, Cloudflare Static Assets answered `GET /@demo` with a `307` redirect to `/%40demo`; the encoded path then missed the `!/@*` exclusion and invoked the Worker. The `/u/*` prefix avoids the redirect and keeps the route asset-first.
 - Phase 2 adds the root-level Worker action `POST /:code/unlock` (matched alongside `/:code` and `/:code/go`). Because `/:code/unlock` is not an asset-first exclusion, Static Assets cannot bypass the password gate; `run_worker_first` already routes root paths to the Worker before SPA fallback. `/:code` never leaks the destination in HTML.
-- `/api/auth/avatar`, `/api/bio/pages/*`, and password unlock APIs are under `/api/*`, so they are always Worker-handled. SPA legacy routes `/links`, `/pastes`, `/dashboard/*`, `/u/*`, `/p/*` remain asset-first exclusions; `/dashboard` renders the unified dashboard, with member sections plus permission-gated moderation and System Management routes; `/admin` is only a legacy redirect.
+- `/api/auth/avatar`, `/api/bio/pages/*`, and password unlock APIs are under `/api/*`, so they are always Worker-handled. SPA legacy routes `/links`, `/pastes`, `/dashboard/*` remain asset-first exclusions; `/p/*` and `/u/*` run through the Worker for metadata before serving the shell. `/dashboard` renders the unified dashboard, with member sections plus permission-gated moderation and System Management routes; `/admin` is only a legacy redirect.
 - Every new top-level SPA route needs a matching negative pattern. The matrix and tests are the guard against accidentally routing a SPA page through the Worker or a short code into the SPA shell.
 - Short-code resolution runs before `env.ASSETS.fetch` only for single-segment lowercase candidates. Workers invoked for unknown nested paths still add one Worker request for that unknown path; normal SPA routes and static assets remain asset-first.
 - Short-code redirects and plain 404s are Worker responses, so they include `X-Request-Id` and Worker security headers; they are never cached (`Cache-Control: no-store`).

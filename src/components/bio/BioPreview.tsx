@@ -87,7 +87,12 @@ export function BioPreview({ page }: BioPreviewProps) {
 	const showAvatar = page.avatarUrl !== null && !avatarFailed;
 	const links = page.links.flatMap((link) => {
 		const destination = normalizePublicBioDestination(link.destinationUrl);
-		return destination ? [{ ...link, destination }] : [];
+		if (!destination) return [];
+		const clickUrl =
+			typeof link.clickUrl === 'string' && link.clickUrl.startsWith('/api/bio/click/')
+				? link.clickUrl
+				: null;
+		return [{ ...link, destination, clickUrl }];
 	});
 	const hasMoreLinks = links.length > BIO_LINKS_VISIBLE_BEFORE_MORE;
 	const visibleLinks = showAllLinks
@@ -134,7 +139,7 @@ export function BioPreview({ page }: BioPreviewProps) {
 								return (
 									<li key={`${link.destination}-${index}`}>
 										<a
-											href={link.destination}
+											href={link.clickUrl ?? link.destination}
 											target="_blank"
 											rel="noopener noreferrer nofollow"
 											className="bio-link"

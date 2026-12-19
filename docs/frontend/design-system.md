@@ -56,7 +56,7 @@ WCAG 2.2 AA is the floor:
 ## Theme behavior
 
 - `useTheme()` is the only controller. Values: `light`, `dark`, `system`.
-- `public/theme-init.js` applies the stored/system theme before first paint and updates `meta[name="theme-color"]`.
+- The pre-paint theme initializer (`public/theme-init.js`, inlined into `index.html` at build time) applies the stored/system theme and updates `meta[name="theme-color"]`.
 - System mode follows `prefers-color-scheme` and reacts to OS changes.
 - Members sync the preference through `/api/preferences/theme`; guests keep it in `localStorage` under `thepaste:theme`.
 - Pages never set `data-theme` directly and never assume one palette.

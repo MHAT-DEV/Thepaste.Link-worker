@@ -161,6 +161,7 @@ describe('guest bio page ownership', () => {
 				title: 'Guest link',
 				destinationUrl: 'https://example.com/guest-link',
 				icon: 'star',
+				clickUrl: expect.stringMatching(/^\/api\/bio\/click\/guest_studio\//),
 			},
 		]);
 

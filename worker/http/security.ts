@@ -5,6 +5,14 @@ export type SecurityProfile = 'api' | 'html' | 'plain' | 'redirect' | 'image';
 // requires includeSubDomains and explicit owner approval. Neither is enabled.
 export const STRICT_TRANSPORT_SECURITY = 'max-age=31536000';
 
+/**
+ * SHA-256 of the normalized (LF) contents of public/theme-init.js, inlined into
+ * index.html at build time. test/security-headers.spec.ts recomputes it from
+ * the file, so changing the initializer without updating this value fails CI.
+ */
+export const THEME_INIT_SCRIPT_HASH =
+	'sha256-0+AmS6j3fJ4dImu4JEWmgdzKwWzuPpqm5WJv9eEUf9E=';
+
 const COMMON_SECURITY_HEADERS: ReadonlyArray<readonly [string, string]> = [
 	['X-Content-Type-Options', 'nosniff'],
 	['Referrer-Policy', 'strict-origin-when-cross-origin'],
@@ -20,9 +28,13 @@ const CONTENT_SECURITY_POLICIES: Record<Exclude<SecurityProfile, 'redirect'>, st
 	// Cloudflare Web Analytics injects its beacon at the edge on this zone. The
 	// element-only allowance keeps script-src at 'self' for everything else,
 	// and connect-src names the single RUM endpoint the beacon reports to.
+	// The hash authorizes only the inline pre-paint theme initializer in
+	// index.html; the matching external /theme-init.js stays available to
+	// Worker-generated redirect pages.
 	html:
-		"default-src 'self'; script-src 'self'; " +
-		"script-src-elem 'self' https://static.cloudflareinsights.com; " +
+		"default-src 'self'; " +
+		`script-src 'self' '${THEME_INIT_SCRIPT_HASH}'; ` +
+		`script-src-elem 'self' '${THEME_INIT_SCRIPT_HASH}' https://static.cloudflareinsights.com; ` +
 		"require-trusted-types-for 'script'; trusted-types thepaste-jsonld; " +
 		"style-src 'self'; img-src 'self' data:; font-src 'self'; " +
 		"connect-src 'self' https://cloudflareinsights.com; " +

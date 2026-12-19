@@ -31,6 +31,7 @@ import {
 	updatePaste,
 } from '../pastes/service';
 import { parseCreatePastePayload, parseUpdatePastePayload } from '../pastes/validation';
+import { recordAnalyticsEvent } from '../analytics/service';
 
 function parseSearchTerm(url: URL): string | undefined {
 	const raw = url.searchParams.get('q');
@@ -99,7 +100,24 @@ async function handleGetOne(
 	id: string,
 ): Promise<Response> {
 	const principal = await resolveExistingPastePrincipal(env.DB, request);
-	const data = await getPasteById(env.DB, principal, id, Date.now(), { request });
+	const view: { scope: { ownerUserId: string | null; guestKeyHash: string | null } | null } = {
+		scope: null,
+	};
+	const data = await getPasteById(env.DB, principal, id, Date.now(), {
+		request,
+		onView: (scope) => {
+			view.scope = scope;
+		},
+	});
+	if (view.scope) {
+		await recordAnalyticsEvent(env.DB, env, request, {
+			eventType: 'view',
+			contentType: 'paste',
+			contentId: data.id,
+			ownerUserId: view.scope.ownerUserId,
+			guestKeyHash: view.scope.guestKeyHash,
+		});
+	}
 	return successResponse(data, requestId, {
 		headers: {
 			// Private and owner-scoped responses must never be stored by shared caches.

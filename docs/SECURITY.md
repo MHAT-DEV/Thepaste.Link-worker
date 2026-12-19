@@ -29,8 +29,10 @@ model for Phase 2 password protection and the feature-improvement release
   are allow-listed (`light`, `dark`, `system`); language values are
   allow-listed (`en`, `th`).
 - `public/theme-init.js` applies the stored/system theme before paint to avoid
-  FOUC. Automatic browser language detection never overwrites a saved manual
-  preference; manual choices persist across sessions.
+  FOUC. `index.html` inlines it at build time (the file remains for Worker
+  redirect pages), authorized by its CSP hash. Automatic browser language
+  detection never overwrites a saved manual preference; manual choices persist
+  across sessions.
 
 ## Public platform statistics
 
@@ -148,8 +150,10 @@ model for Phase 2 password protection and the feature-improvement release
   Analytics injects its official beacon at the edge on this zone, so the only
   extra element allowance is
   `script-src-elem 'self' https://static.cloudflareinsights.com` with
-  `connect-src 'self' https://cloudflareinsights.com` for the RUM endpoint. No
-  `unsafe-inline`, `unsafe-eval`, or wildcard hosts are allowed.
+  `connect-src 'self' https://cloudflareinsights.com` for the RUM endpoint. A
+  single `'sha256-…'` source authorizes the pre-paint theme initializer that
+  `index.html` inlines at build time; no `unsafe-inline`, `unsafe-eval`, or
+  wildcard hosts are allowed.
 - The HTML CSP also sends `require-trusted-types-for 'script'` with
   `trusted-types thepaste-jsonld`. That single policy creates the text for
   non-executable `application/ld+json` metadata elements and rejects input that

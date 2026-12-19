@@ -87,6 +87,8 @@ import {
 	secondaryButtonClass,
 } from '../../lib/ui';
 import { ConfirmDialog } from '../links/ConfirmDialog';
+import { SharePanel } from '../share/SharePanel';
+import { ItemAnalyticsPanel } from '../analytics/ItemAnalyticsPanel';
 import { StatusSheet } from '../ui/StatusSheet';
 import { BioIcon, BioPreview } from './BioPreview';
 import { BioThemeControls, type ColorKind } from './BioThemeControls';
@@ -1313,6 +1315,14 @@ export function BioEditor({ initialData }: BioEditorProps) {
 						{t('bio.editor.copyPublic')}
 					</button>
 					<span className="font-mono text-xs text-muted">/u/{page.username}</span>
+					<SharePanel
+						url={page.profileUrl}
+						resourceType="bio"
+						title={page.title || undefined}
+						requiresPassword={page.passwordProtected}
+						isPrivate={!page.isPublished}
+					/>
+					<ItemAnalyticsPanel contentType="bio" id={page.id} />
 				</div>
 
 				<section

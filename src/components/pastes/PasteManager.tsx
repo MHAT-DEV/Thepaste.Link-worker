@@ -51,6 +51,8 @@ import { FormBanner } from '../auth/FormBanner';
 import { buttonClass, fieldClass as inputClass, labelClass } from '../../lib/ui';
 import { ConfirmDialog } from '../links/ConfirmDialog';
 import { CopyButton } from '../links/CopyButton';
+import { SharePanel } from '../share/SharePanel';
+import { ItemAnalyticsPanel } from '../analytics/ItemAnalyticsPanel';
 import { EmptyState } from '../ui/EmptyState';
 import { PageHeader } from '../ui/PageHeader';
 import { Spinner } from '../ui/Spinner';
@@ -543,6 +545,18 @@ export function PasteManager({ mode = 'auto', initialData }: PasteManagerProps) 
 												copiedLabel={t('pastes.viewer.copied')}
 												errorLabel={t('pastes.viewer.copyError')}
 											/>
+											<SharePanel
+												url={getPastePublicUrl(paste.id)}
+												resourceType="paste"
+												title={
+													paste.visibility === 'private' || paste.title.trim().length === 0
+														? undefined
+														: paste.title
+												}
+												requiresPassword={paste.passwordProtected}
+												isPrivate={paste.visibility === 'private'}
+											/>
+											<ItemAnalyticsPanel contentType="paste" id={paste.id} />
 										</div>
 									</div>
 

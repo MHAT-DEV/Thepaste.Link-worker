@@ -153,7 +153,10 @@ export function HomePage() {
 											/>
 										) : null}
 										{tab.id === 'bio' ? (
-											<Suspense fallback={<RouteFallback className="py-6" />}>
+											// Reserve a form-sized area while the heavy editor chunk loads so the
+											// lazy panel cannot push the stats section into the viewport and
+											// register a layout shift on first paint.
+											<Suspense fallback={<RouteFallback className="min-h-[20rem] py-6" />}>
 												<BioEditor key={`bio-workspace`} />
 											</Suspense>
 										) : null}

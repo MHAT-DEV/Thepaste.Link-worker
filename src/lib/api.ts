@@ -65,6 +65,16 @@ import {
 } from '../shared/preferences';
 import { isPlatformStatsData, type PlatformStatsData } from '../shared/stats';
 import {
+	isAdminAnalyticsData,
+	isAnalyticsItemReport,
+	isAnalyticsReport,
+	type AdminAnalyticsData,
+	type AnalyticsContentType,
+	type AnalyticsItemReport,
+	type AnalyticsPeriod,
+	type AnalyticsReport,
+} from '../shared/analytics';
+import {
 	isAdminAuditListData,
 	isAdminMembershipUpdateData,
 	isAdminStatusData,
@@ -585,8 +595,81 @@ export async function fetchPublicStats(signal?: AbortSignal): Promise<PlatformSt
 	return data;
 }
 
-export interface CreateUserAppealInput {
-	category: string;
+export interface AnalyticsQuery {
+	period?: AnalyticsPeriod;
+	from?: string;
+	to?: string;
+}
+
+function analyticsQueryString(query: AnalyticsQuery): string {
+	const search = new URLSearchParams();
+	if (query.period) search.set('period', query.period);
+	if (query.from) search.set('from', query.from);
+	if (query.to) search.set('to', query.to);
+	const value = search.toString();
+	return value.length > 0 ? `?${value}` : '';
+}
+
+export async function fetchAnalyticsOverview(
+	query: AnalyticsQuery = {},
+	signal?: AbortSignal,
+): Promise<AnalyticsReport> {
+	const { data } = await fetchApiData(
+		`/api/analytics/overview${analyticsQueryString(query)}`,
+		{
+			method: 'GET',
+			headers: { Accept: 'application/json' },
+			credentials: 'same-origin',
+			signal,
+		},
+	);
+	if (!isAnalyticsReport(data)) {
+		throw new ApiClientError(CLIENT_ERROR_CODES.INVALID_RESPONSE, { status: 200 });
+	}
+	return data;
+}
+
+export async function fetchItemAnalytics(
+	contentType: AnalyticsContentType,
+	id: string,
+	query: AnalyticsQuery = {},
+	signal?: AbortSignal,
+): Promise<AnalyticsItemReport> {
+	const { data } = await fetchApiData(
+		`/api/analytics/items/${encodeURIComponent(contentType)}/${encodeURIComponent(id)}${analyticsQueryString(query)}`,
+		{
+			method: 'GET',
+			headers: { Accept: 'application/json' },
+			credentials: 'same-origin',
+			signal,
+		},
+	);
+	if (!isAnalyticsItemReport(data)) {
+		throw new ApiClientError(CLIENT_ERROR_CODES.INVALID_RESPONSE, { status: 200 });
+	}
+	return data;
+}
+
+export async function fetchAdminAnalytics(
+	query: AnalyticsQuery = {},
+	signal?: AbortSignal,
+): Promise<AdminAnalyticsData> {
+	const { data } = await fetchApiData(
+		`/api/admin/analytics${analyticsQueryString(query)}`,
+		{
+			method: 'GET',
+			headers: { Accept: 'application/json' },
+			credentials: 'same-origin',
+			signal,
+		},
+	);
+	if (!isAdminAnalyticsData(data)) {
+		throw new ApiClientError(CLIENT_ERROR_CODES.INVALID_RESPONSE, { status: 200 });
+	}
+	return data;
+}
+
+export interface CreateUserAppealInput {	category: string;
 	explanation: string;
 	subject?: string;
 	contactEmail?: string;

@@ -374,6 +374,8 @@ export interface RedirectTarget {
 	code: string;
 	destination: string;
 	ownerType: 'guest' | 'member';
+	ownerUserId: string | null;
+	guestKeyHash: string | null;
 	passwordHash: string | null;
 	passwordVersion: number;
 }
@@ -385,8 +387,8 @@ export async function findActiveLinkByCode(
 ): Promise<RedirectTarget | null> {
 	const row = await db
 		.prepare(
-			`SELECT id, code, original_url, owner_type, status, expires_at,
-			        password_hash, password_version
+			`SELECT id, code, original_url, owner_type, owner_user_id, guest_key_hash,
+			        status, expires_at, password_hash, password_version
 			 FROM short_links
 			 WHERE code = ?
 			 LIMIT 1`,
@@ -397,6 +399,8 @@ export async function findActiveLinkByCode(
 			code: string;
 			original_url: string;
 			owner_type: 'guest' | 'member';
+			owner_user_id: string | null;
+			guest_key_hash: string | null;
 			status: LinkStatus;
 			expires_at: string | null;
 			password_hash: string | null;
@@ -415,6 +419,8 @@ export async function findActiveLinkByCode(
 		code: row.code,
 		destination: destination.url,
 		ownerType: row.owner_type,
+		ownerUserId: row.owner_user_id,
+		guestKeyHash: row.guest_key_hash,
 		passwordHash: row.password_hash,
 		passwordVersion: row.password_version,
 	};

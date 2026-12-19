@@ -753,15 +753,25 @@ describe('public bio API privacy and visibility', () => {
 				accentColor: '#b3265a',
 			},
 			links: [
-				{ title: 'Visible', destinationUrl: 'https://example.com/visible', icon: 'globe' },
-				{ title: 'Second', destinationUrl: 'https://example.com/second', icon: 'star' },
+				{
+					title: 'Visible',
+					destinationUrl: 'https://example.com/visible',
+					icon: 'globe',
+					clickUrl: expect.stringMatching(/^\/api\/bio\/click\/public_owner\//),
+				},
+				{
+					title: 'Second',
+					destinationUrl: 'https://example.com/second',
+					icon: 'star',
+					clickUrl: expect.stringMatching(/^\/api\/bio\/click\/public_owner\//),
+				},
 			],
 		});
 		expect(Object.keys(page).sort()).toEqual(
 			['avatarUrl', 'description', 'links', 'theme', 'title', 'username'].sort(),
 		);
 		expect(page.links[0] && Object.keys(page.links[0]).sort()).toEqual(
-			['destinationUrl', 'icon', 'title'].sort(),
+			['clickUrl', 'destinationUrl', 'icon', 'title'].sort(),
 		);
 		expect(page.links.some((link) => link.title === 'Hidden')).toBe(false);
 
@@ -858,7 +868,12 @@ describe('public bio API privacy and visibility', () => {
 			await fetchPublicBioForTest('unsafe_row_owner'),
 		);
 		expect(page.links).toEqual([
-			{ title: 'Safe', destinationUrl: 'https://example.com/safe', icon: 'globe' },
+			{
+				title: 'Safe',
+				destinationUrl: 'https://example.com/safe',
+				icon: 'globe',
+				clickUrl: expect.stringMatching(/^\/api\/bio\/click\/unsafe_row_owner\//),
+			},
 		]);
 	});
 

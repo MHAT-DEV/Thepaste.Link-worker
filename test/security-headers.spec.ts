@@ -1,9 +1,21 @@
 import { describe, expect, it } from 'vitest';
-import { createSecurityHeaders, STRICT_TRANSPORT_SECURITY } from '../worker/http/security';
+import {
+	createSecurityHeaders,
+	STRICT_TRANSPORT_SECURITY,
+	THEME_INIT_SCRIPT_HASH,
+} from '../worker/http/security';
 import headersFile from '../public/_headers?raw';
+import themeInitSource from '../public/theme-init.js?raw';
 
 const CLOUDFLARE_INSIGHTS_SCRIPT = 'https://static.cloudflareinsights.com';
 const CLOUDFLARE_INSIGHTS_RUM = 'https://cloudflareinsights.com';
+
+async function themeInitHash(): Promise<string> {
+	const normalized = themeInitSource.replace(/\r\n/g, '\n');
+	const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(normalized));
+	const bytes = new Uint8Array(digest);
+	return `sha256-${btoa(String.fromCharCode(...bytes))}`;
+}
 
 function htmlCsp(): string {
 	return createSecurityHeaders('html').get('Content-Security-Policy') ?? '';
@@ -26,13 +38,19 @@ describe('production CSP', () => {
 	it('keeps self-only defaults and allows only the Cloudflare Analytics beacon hosts', () => {
 		const csp = htmlCsp();
 		expect(csp).toContain("default-src 'self'");
-		expect(csp).toContain("script-src 'self';");
+		expect(csp).toContain(`script-src 'self' '${THEME_INIT_SCRIPT_HASH}';`);
 		expect(csp).toContain(
-			`script-src-elem 'self' ${CLOUDFLARE_INSIGHTS_SCRIPT};`,
+			`script-src-elem 'self' '${THEME_INIT_SCRIPT_HASH}' ${CLOUDFLARE_INSIGHTS_SCRIPT};`,
 		);
 		expect(csp).toContain(`connect-src 'self' ${CLOUDFLARE_INSIGHTS_RUM};`);
 		expect(csp).toContain("object-src 'none'");
 		expect(csp).toContain("frame-ancestors 'none'");
+	});
+
+	it('authorizes exactly the inline theme initializer that is served', async () => {
+		expect(await themeInitHash()).toBe(THEME_INIT_SCRIPT_HASH);
+		expect(htmlCsp()).toContain(`'${THEME_INIT_SCRIPT_HASH}'`);
+		expect(staticAssetCsp()).toContain(`'${THEME_INIT_SCRIPT_HASH}'`);
 	});
 
 	it('never falls back to unsafe inline/eval or wildcard hosts', () => {

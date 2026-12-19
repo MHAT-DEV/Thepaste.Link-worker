@@ -1,6 +1,8 @@
 /// <reference types="vite/client" />
 
 import enFeedback from './en/features/feedback.md?raw';
+import enAnalytics from './en/features/analytics.md?raw';
+import enSharing from './en/features/sharing.md?raw';
 import thFeedback from './th/features/feedback.md?raw';
 import enChangelog from './en/changelog.md?raw';
 import enDashboard from './en/features/dashboard-management.md?raw';
@@ -15,6 +17,8 @@ import enLinkGuide from './en/guides/creating-a-short-link.md?raw';
 import enSecurity from './en/security.md?raw';
 import enTroubleshooting from './en/troubleshooting.md?raw';
 import thChangelog from './th/changelog.md?raw';
+import thAnalytics from './th/features/analytics.md?raw';
+import thSharing from './th/features/sharing.md?raw';
 import thDashboard from './th/features/dashboard-management.md?raw';
 import thBio from './th/features/bio-pages.md?raw';
 import thPastebin from './th/features/text-sharing.md?raw';
@@ -47,6 +51,8 @@ export const DOCS_CONTENT: DocsContentByLanguage = {
 		'features/bio-pages': enBio,
 		'features/dashboard-management': enDashboard,
 		'features/feedback': enFeedback,
+		'features/sharing': enSharing,
+		'features/analytics': enAnalytics,
 		security: enSecurity,
 		faq: enFaq,
 		troubleshooting: enTroubleshooting,
@@ -62,6 +68,8 @@ export const DOCS_CONTENT: DocsContentByLanguage = {
 		'features/bio-pages': thBio,
 		'features/dashboard-management': thDashboard,
 		'features/feedback': thFeedback,
+		'features/sharing': thSharing,
+		'features/analytics': thAnalytics,
 		security: thSecurity,
 		faq: thFaq,
 		troubleshooting: thTroubleshooting,

@@ -53,6 +53,10 @@ const DashboardOverviewPage = lazyNamed(
 	() => import('./pages/DashboardOverviewPage'),
 	'DashboardOverviewPage',
 );
+const DashboardAnalyticsPage = lazyNamed(
+	() => import('./pages/DashboardAnalyticsPage'),
+	'DashboardAnalyticsPage',
+);
 const DashboardLinksPage = lazyNamed(() => import('./pages/DashboardLinksPage'), 'DashboardLinksPage');
 const DashboardBioPage = lazyNamed(() => import('./pages/DashboardBioPage'), 'DashboardBioPage');
 const DashboardPastesPage = lazyNamed(() => import('./pages/DashboardPastesPage'), 'DashboardPastesPage');
@@ -88,6 +92,10 @@ const DashboardSystemUsersPage = lazyNamed(
 const DashboardSystemAuditPage = lazyNamed(
 	() => import('./pages/DashboardSystemAuditPage'),
 	'DashboardSystemAuditPage',
+);
+const DashboardSystemAnalyticsPage = lazyNamed(
+	() => import('./pages/DashboardSystemAnalyticsPage'),
+	'DashboardSystemAnalyticsPage',
 );
 
 function SkipLink() {
@@ -164,6 +172,7 @@ export default function App() {
 									}
 								>
 									<Route index element={<DashboardOverviewPage />} />
+									<Route path="analytics" element={<DashboardAnalyticsPage />} />
 									<Route path="links" element={<DashboardLinksPage />} />
 									<Route path="pages" element={<DashboardBioPage />} />
 									<Route path="pastes" element={<DashboardPastesPage />} />
@@ -208,6 +217,14 @@ export default function App() {
 										element={
 											<PermissionRoute permission={PERMISSIONS.auditRead}>
 												<DashboardSystemAuditPage />
+											</PermissionRoute>
+										}
+									/>
+									<Route
+										path="system/analytics"
+										element={
+											<PermissionRoute permission={PERMISSIONS.systemRead}>
+												<DashboardSystemAnalyticsPage />
 											</PermissionRoute>
 										}
 									/>
